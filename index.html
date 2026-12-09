@@ -1,685 +1,2323 @@
 <!doctype html>
+<!-- ============================================================
+     index.html — интерфейс Clipper Studio
+     ------------------------------------------------------------
+     Структура файла:
+       1. <head>  — мета-теги, шрифты, скрипт предзагрузки темы, стили
+       2. <body>  — разметка (сайдбар + 5 страниц)
+       3. <script> — логика интерфейса (5 блоков)
+
+     Важно: этот файл работает вместе с engine.js, который
+     перехватывает запросы /api/* и делает нарезку локально.
+     ============================================================ -->
 <html lang="ru" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clipper Studio</title>
+
+<!-- Шрифты: Inter для текста, Space Grotesk для заголовков -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+<!-- ============================================================
+     ПРЕДЗАГРУЗКА ТЕМЫ (без вспышки)
+     ------------------------------------------------------------
+     Этот скрипт выполняется ДО отрисовки body, поэтому тема
+     применяется мгновенно — пользователь не видит, как светлая
+     тема сменяется тёмной.
+     ============================================================ -->
 <script>
-/* Предзагрузка темы — без вспышки */
-(()=>{const v=localStorage.getItem('clipperTheme')||'system';
- const dark=v==='dark'||(v==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
- document.documentElement.setAttribute('data-theme',dark?'dark':'light');})();
+(() => {
+  const saved = localStorage.getItem('clipperTheme') || 'system';
+  const isDark = saved === 'dark' ||
+    (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+})();
 </script>
+
 <style>
-:root{
-  --r-sm:12px;--r-md:16px;--r-lg:22px;--r-xl:28px;
-  --ease:cubic-bezier(.22,1,.36,1);
-  --spring:cubic-bezier(.34,1.56,.64,1);
-  --purple:#7C5CFF;
-  --purple-2:#A78BFF;
-  --cyan:#22C7C0;
-  --pink:#FF5C93;
-  --green:#1FB574;
-  --red:#E5486B;
+/* ============================================================
+   БЛОК 1. ПЕРЕМЕННЫЕ И ТЕМЫ
+   ------------------------------------------------------------
+   Все цвета вынесены в CSS-переменные. Переключение темы
+   сводится к смене значений переменных на <html data-theme>.
+   ============================================================ */
+
+/* Общие переменные (не зависят от темы) */
+:root {
+  /* Радиусы скругления */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+
+  /* Кривые анимации */
+  --ease: cubic-bezier(.22, 1, .36, 1);       /* плавное замедление */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);  /* пружина с отскоком */
+
+  /* Акцентные цвета (одинаковые в обеих темах) */
+  --purple: #7C5CFF;
+  --purple-2: #A78BFF;
+  --cyan: #22C7C0;
+  --pink: #FF5C93;
+  --green: #1FB574;
+  --red: #E5486B;
 }
-html[data-theme="light"]{
-  color-scheme:light;
-  --bg:#F7F8FC;
-  --surface:#FFFFFF;
-  --surface-2:#FBFCFE;
-  --ink:#0E1220;
-  --ink-2:#3A4258;
-  --muted:#7B8499;
-  --line:#E8EBF3;
-  --line-2:#DDE2EE;
-  --glass:rgba(255,255,255,.72);
-  --glass-border:rgba(255,255,255,.9);
-  --shadow-sm:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
-  --shadow-md:0 4px 12px rgba(16,24,40,.06),0 12px 32px rgba(16,24,40,.06);
-  --shadow-lg:0 18px 48px rgba(16,24,40,.10),0 6px 16px rgba(16,24,40,.05);
-  --shadow-glow:0 12px 32px rgba(124,92,255,.32);
-  --hero-bg-1:rgba(124,92,255,.10);
-  --hero-bg-2:rgba(34,199,192,.09);
-  --hero-bg-3:rgba(255,92,147,.06);
-  --drop-bg:linear-gradient(160deg,#fff,var(--surface-2));
-  --drop-border:#C7CDDD;
-  --video-bg:#0A0D16;
+
+/* ---------- СВЕТЛАЯ ТЕМА ---------- */
+html[data-theme="light"] {
+  color-scheme: light; /* нативные контролы (скроллбар, input) светлые */
+
+  --bg: #F7F8FC;            /* основной фон страницы */
+  --surface: #FFFFFF;       /* фон карточек */
+  --surface-2: #FBFCFE;     /* фон карточек (градиент) */
+  --ink: #0E1220;           /* основной текст */
+  --ink-2: #3A4258;         /* вторичный текст */
+  --muted: #7B8499;         /* приглушённый текст */
+  --line: #E8EBF3;          /* границы */
+  --line-2: #DDE2EE;        /* границы (акцентные) */
+
+  --glass: rgba(255, 255, 255, .72);        /* фон стекла */
+  --glass-border: rgba(255, 255, 255, .9);  /* граница стекла */
+
+  /* Тени: три уровня глубины */
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, .06), 0 12px 32px rgba(16, 24, 40, .06);
+  --shadow-lg: 0 18px 48px rgba(16, 24, 40, .10), 0 6px 16px rgba(16, 24, 40, .05);
+  --shadow-glow: 0 12px 32px rgba(124, 92, 255, .32); /* свечение кнопок */
+
+  /* Фоновые пятна (radial-gradient в body) */
+  --hero-bg-1: rgba(124, 92, 255, .10);
+  --hero-bg-2: rgba(34, 199, 192, .09);
+  --hero-bg-3: rgba(255, 92, 147, .06);
+
+  --drop-bg: linear-gradient(160deg, #fff, var(--surface-2)); /* фон dropzone */
+  --drop-border: #C7CDDD;  /* граница dropzone */
+  --video-bg: #0A0D16;     /* фон под видео */
 }
-html[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#0B0E18;
-  --surface:#131826;
-  --surface-2:#0F1421;
-  --ink:#F2F4FA;
-  --ink-2:#B7BFD2;
-  --muted:#7E889F;
-  --line:#232A3C;
-  --line-2:#2C3448;
-  --glass:rgba(19,24,38,.72);
-  --glass-border:rgba(255,255,255,.08);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.3);
-  --shadow-md:0 4px 12px rgba(0,0,0,.35),0 12px 32px rgba(0,0,0,.35);
-  --shadow-lg:0 18px 48px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.35);
-  --shadow-glow:0 12px 32px rgba(124,92,255,.45);
-  --hero-bg-1:rgba(124,92,255,.16);
-  --hero-bg-2:rgba(34,199,192,.13);
-  --hero-bg-3:rgba(255,92,147,.10);
-  --drop-bg:linear-gradient(160deg,var(--surface),var(--surface-2));
-  --drop-border:#333D55;
-  --video-bg:#000;
+
+/* ---------- ТЁМНАЯ ТЕМА ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0B0E18;
+  --surface: #131826;
+  --surface-2: #0F1421;
+  --ink: #F2F4FA;
+  --ink-2: #B7BFD2;
+  --muted: #7E889F;
+  --line: #232A3C;
+  --line-2: #2C3448;
+
+  --glass: rgba(19, 24, 38, .72);
+  --glass-border: rgba(255, 255, 255, .08);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, .35), 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .5), 0 6px 16px rgba(0, 0, 0, .35);
+  --shadow-glow: 0 12px 32px rgba(124, 92, 255, .45);
+
+  --hero-bg-1: rgba(124, 92, 255, .16);
+  --hero-bg-2: rgba(34, 199, 192, .13);
+  --hero-bg-3: rgba(255, 92, 147, .10);
+
+  --drop-bg: linear-gradient(160deg, var(--surface), var(--surface-2));
+  --drop-border: #333D55;
+  --video-bg: #000;
 }
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;
+
+/* ============================================================
+   БЛОК 2. БАЗОВЫЕ СТИЛИ
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  /* Три радиальных пятна + основной фон — «живой» градиент */
   background:
-    radial-gradient(1200px 600px at 8% -10%,var(--hero-bg-1),transparent 60%),
-    radial-gradient(1000px 500px at 100% 0%,var(--hero-bg-2),transparent 55%),
-    radial-gradient(800px 500px at 70% 100%,var(--hero-bg-3),transparent 60%),
+    radial-gradient(1200px 600px at 8% -10%, var(--hero-bg-1), transparent 60%),
+    radial-gradient(1000px 500px at 100% 0%, var(--hero-bg-2), transparent 55%),
+    radial-gradient(800px 500px at 70% 100%, var(--hero-bg-3), transparent 60%),
     var(--bg);
-  color:var(--ink);
-  font:400 15px/1.55 'Inter',-apple-system,system-ui,sans-serif;
-  letter-spacing:-.011em;
-  -webkit-font-smoothing:antialiased;
-  transition:background .5s var(--ease),color .3s;
+  color: var(--ink);
+  font: 400 15px/1.55 'Inter', -apple-system, system-ui, sans-serif;
+  letter-spacing: -.011em;
+  -webkit-font-smoothing: antialiased;
+  transition: background .5s var(--ease), color .3s; /* плавная смена темы */
 }
-button,input,select{font:inherit}
-button{cursor:pointer}
-::selection{background:rgba(124,92,255,.18)}
 
-.layout{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:100vh;gap:0}
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+::selection { background: rgba(124, 92, 255, .18); }
 
-.side{
-  position:sticky;top:0;
-  padding:26px 18px;
-  margin:16px 0 16px 16px;
-  height:calc(100vh - 32px);
-  border-radius:var(--r-xl);
-  background:var(--glass);
-  border:1px solid var(--glass-border);
-  -webkit-backdrop-filter:blur(24px) saturate(180%);
-  backdrop-filter:blur(24px) saturate(180%);
-  box-shadow:var(--shadow-md),inset 0 1px 0 var(--glass-border);
-  display:flex;flex-direction:column;
-  z-index:5;
-  transition:background .5s var(--ease),border-color .3s;
+/* ============================================================
+   БЛОК 3. LAYOUT (сетка: сайдбар + контент)
+   ============================================================ */
+
+.layout {
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr); /* 276px сайдбар + остальное */
+  min-height: 100vh;
+  gap: 0;
 }
-.brand{display:flex;align-items:center;gap:11px;padding:4px 10px 28px;font:700 16px 'Space Grotesk',sans-serif;letter-spacing:-.01em}
-.logo{width:40px;height:40px;border-radius:13px;background:linear-gradient(145deg,var(--purple),var(--cyan));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 20px rgba(124,92,255,.35);flex:none}
-.brand b{font-weight:700}
-.brand .brand-sub{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.14em;margin-left:auto}
-.navlabel{color:#9AA3B8;font-size:10px;font-weight:700;letter-spacing:.16em;padding:8px 12px 10px}
-.nav{position:relative;display:flex;flex-direction:column;gap:2px}
-.nav button{position:relative;z-index:1;display:flex;width:100%;align-items:center;gap:12px;padding:11px 13px;border:0;background:transparent;color:var(--ink-2);border-radius:14px;text-align:left;font-weight:500;font-size:14px;transition:color .3s var(--ease),transform .4s var(--spring),background .3s}
-.nav button:hover{color:var(--ink);background:rgba(124,92,255,.06)}
-.nav button.active{color:#fff;background:transparent}
-.nav button:active{transform:scale(.97)}
-.nav .ico{width:22px;height:22px;display:grid;place-items:center;flex:none}
-.ic{width:19px;height:19px}
-.ind{position:absolute;left:0;top:0;border-radius:14px;background:linear-gradient(135deg,var(--purple),#5B8CFF);box-shadow:var(--shadow-glow),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .55s var(--spring),width .4s var(--ease),height .4s var(--ease);z-index:0}
-.sidefoot{margin-top:auto;color:#9AA3B8;font-size:11px;line-height:1.5;padding:14px 12px 4px;border-top:1px solid var(--line)}
 
-.main{max-width:1420px;width:100%;padding:30px clamp(18px,4vw,56px) 80px;margin:0 auto;min-width:0}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);border-radius:999px;padding:7px 14px;color:var(--ink-2);background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font-size:11px;font-weight:600;letter-spacing:.05em;box-shadow:var(--shadow-sm);transition:background .5s var(--ease),border-color .3s}
-#systemState{color:var(--green)}
-#systemState::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(31,181,116,.16);animation:pulse 2.4s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.5}}
-
-.hero{display:flex;justify-content:space-between;align-items:center;gap:28px;padding:44px 0 30px}
-.eyebrow{color:var(--purple);font-weight:700;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
-h1{font:700 clamp(32px,4.4vw,54px)/1.05 'Space Grotesk',sans-serif;letter-spacing:-.035em;margin:12px 0 14px;color:var(--ink)}
-h1 em{font-style:normal;background:linear-gradient(100deg,var(--purple) 10%,var(--pink) 50%,var(--cyan) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 12s ease-in-out infinite alternate}
-@keyframes flow{to{background-position:100% 0}}
-.lead{color:var(--muted);max-width:620px;font-size:16px}
-.hero-art{width:168px;height:168px;flex:none;border-radius:40%;background:linear-gradient(145deg,rgba(124,92,255,.92),rgba(34,199,192,.8));display:grid;place-items:center;color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -14px 34px rgba(0,0,0,.14),0 30px 70px rgba(124,92,255,.32);animation:bob 9s ease-in-out infinite alternate}
-@keyframes bob{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-12px) rotate(3deg)}}
-
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:10px 0 26px}
-.stat{padding:20px 22px;background:linear-gradient(160deg,var(--surface),var(--surface-2));border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-md);position:relative;overflow:hidden;transition:transform .5s var(--spring),box-shadow .4s,background .5s,border-color .3s}
-.stat::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px circle at var(--mx,50%) var(--my,0),rgba(124,92,255,.10),transparent 60%);opacity:0;transition:opacity .5s var(--ease)}
-.stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
-.stat:hover::after{opacity:1}
-.stat b{font:700 26px 'Space Grotesk',sans-serif;display:block;letter-spacing:-.02em}
-.stat span{color:var(--muted);font-size:12px}
-
-.panel,.card{background:linear-gradient(160deg,var(--surface),var(--surface-2));border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--shadow-md);padding:28px;margin:16px 0;position:relative;transition:background .5s var(--ease),border-color .3s}
-.panel::after,.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(320px circle at var(--mx,50%) var(--my,0),rgba(124,92,255,.07),transparent 62%);opacity:0;transition:opacity .5s var(--ease)}
-.panel:hover::after,.card:hover::after{opacity:1}
-.section-title{font:600 19px 'Space Grotesk',sans-serif;letter-spacing:-.02em;margin:0 0 18px;color:var(--ink)}
-
-.field{margin-bottom:18px}
-.field label,.label{display:block;color:var(--ink);font-weight:600;font-size:13px;margin:0 0 8px}
-.field input[type=text],.field select,.field input[type=number],select{width:100%;padding:13px 15px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);outline:none;transition:border-color .3s,box-shadow .4s var(--ease),background .3s}
-.field input:hover,select:hover{border-color:#C9CFDE}
-.field input:focus,select:focus{border-color:var(--purple);box-shadow:0 0 0 4px rgba(124,92,255,.14)}
-.hint{color:var(--muted);font-size:12px;min-height:18px;margin:8px 0 0}
-
-.drop{border:1.5px dashed var(--drop-border);background:var(--drop-bg);border-radius:var(--r-lg);padding:38px 24px;text-align:center;color:var(--ink-2);transition:border-color .3s,background .3s,transform .5s var(--spring),box-shadow .4s;margin-top:6px;position:relative}
-.drop::before{content:"☁";display:grid;place-items:center;width:64px;height:64px;margin:0 auto 14px;border-radius:20px;background:linear-gradient(145deg,rgba(124,92,255,.14),rgba(34,199,192,.14));color:var(--purple);font-size:28px;animation:float 5s ease-in-out infinite alternate}
-@keyframes float{to{transform:translateY(-6px)}}
-.drop:hover,.drop.drag{border-color:var(--purple);background:linear-gradient(160deg,var(--surface),rgba(124,92,255,.05));box-shadow:0 10px 30px rgba(124,92,255,.12)}
-.drop.drag{transform:scale(1.01)}
-.drop b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
-.drop small{color:var(--muted);font-size:12px}
-.drop button{margin-top:14px}
-
-.source-preview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(220px,.85fr);gap:16px;align-items:start;margin-top:18px}
-.source-preview video,.source-preview iframe{width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-md);background:var(--video-bg);box-shadow:var(--shadow-sm)}
-.preview-placeholder{aspect-ratio:16/9;border:1px dashed var(--line-2);border-radius:var(--r-md);display:grid;place-items:center;color:var(--muted);background:var(--surface-2);text-align:center;padding:20px;font-size:13px;transition:background .5s var(--ease),border-color .3s}
-.audio-box{border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-md);padding:16px;transition:background .5s var(--ease),border-color .3s}
-.audio-box select{width:100%;margin-top:8px}
-.audio-status{font-size:12px;color:var(--muted);margin-top:10px}
-@media(max-width:700px){.source-preview{grid-template-columns:1fr}}
-
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
-.rangehead{display:flex;justify-content:space-between;font-weight:600;margin-bottom:8px;font-size:13px}
-.rangehead output{color:var(--purple);font-weight:700}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--purple),var(--cyan));outline:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid var(--line-2);box-shadow:var(--shadow-md);transition:transform .3s var(--spring)}
-input[type=range]::-webkit-slider-thumb:active{transform:scale(1.15)}
-input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff;box-shadow:var(--shadow-md)}
-
-.swatches{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.swatches label{margin:0}
-.swatches input{position:absolute;opacity:0}
-.swatches span{display:block;width:30px;height:30px;border-radius:50%;border:2px solid var(--line-2);box-shadow:inset 0 0 0 3px var(--surface);transition:transform .4s var(--spring),border-color .3s}
-.swatches span:hover{transform:scale(1.1)}
-.swatches input:checked+span{border-color:var(--purple);outline:2px solid rgba(124,92,255,.25);outline-offset:2px}
-
-.toggle{display:flex;align-items:center;gap:14px;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-md);padding:14px 16px;margin:14px 0;transition:background .5s var(--ease),border-color .3s}
-.toggle input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:#D5DAE6;position:relative;cursor:pointer;transition:background .4s var(--ease)}
-.toggle input::before{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .5s var(--spring)}
-.toggle input:checked{background:linear-gradient(135deg,var(--purple),#5B8CFF)}
-.toggle input:checked::before{transform:translateX(20px)}
-.toggle b{display:block;font-size:14px}
-.toggle small{color:var(--muted);font-size:12px}
-
-.btn{position:relative;overflow:hidden;border:0;border-radius:999px;padding:13px 22px;font-weight:600;font-size:14px;letter-spacing:-.01em;transition:transform .45s var(--spring),box-shadow .4s var(--ease),filter .3s,background .3s}
-.btn:hover:not(:disabled){transform:translateY(-2px)}
-.btn:active:not(:disabled){transform:scale(.96)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.primary{background:linear-gradient(135deg,var(--purple),#5B8CFF 60%,var(--cyan));background-size:180% 100%;color:#fff;box-shadow:var(--shadow-glow),inset 0 1px 0 rgba(255,255,255,.35)}
-.primary:hover:not(:disabled){background-position:100% 0;box-shadow:0 16px 40px rgba(124,92,255,.4)}
-.primary::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);animation:shine 5s ease-in-out infinite}
-@keyframes shine{0%,55%{left:-60%}100%{left:140%}}
-.secondary{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-sm)}
-.secondary:hover:not(:disabled){border-color:#C4CBDB;box-shadow:var(--shadow-md)}
-.danger{background:rgba(229,72,107,.08);color:var(--red);border:1px solid rgba(229,72,107,.24)}
-.danger:hover:not(:disabled){background:rgba(229,72,107,.14)}
-.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.error{color:var(--red);min-height:20px;font-size:13px;margin:8px 0 0}
-
-.page{display:none}
-.page.active{display:block;animation:pg .6s var(--ease)}
-.page.active>*{animation:rise .7s var(--ease) both}
-.page.active>:nth-child(2){animation-delay:.05s}
-.page.active>:nth-child(3){animation-delay:.1s}
-.page.active>:nth-child(4){animation-delay:.15s}
-.page.active>:nth-child(5){animation-delay:.2s}
-@keyframes pg{from{opacity:0}}
-@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.99);filter:blur(6px)}}
-
-.queueitem,.historyitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:15px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
-.queueitem:last-child,.historyitem:last-child{border:0}
-.muted{color:var(--muted);font-size:12px}
-.progress{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:8px}
-.progress i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,var(--purple),var(--cyan),var(--purple));background-size:200% 100%;animation:flow 3s linear infinite;transition:width .7s var(--ease)}
-.tag{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--line);color:var(--ink-2);font-size:11px;font-weight:600}
-.tag.ok{background:rgba(31,181,116,.12);color:#138552}
-.tag.bad{background:rgba(229,72,107,.12);color:var(--red)}
-
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
-.clipcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px;box-shadow:var(--shadow-sm);position:relative;transition:transform .5s var(--spring),box-shadow .4s,background .5s,border-color .3s}
-.clipcard:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
-.clipcard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(240px circle at var(--mx,50%) var(--my,0),rgba(124,92,255,.10),transparent 60%);opacity:0;transition:opacity .5s var(--ease)}
-.clipcard:hover::after{opacity:1}
-.clipcard video{width:100%;aspect-ratio:9/16;object-fit:contain;background:var(--video-bg);border-radius:10px}
-.clipcap{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-weight:600;font-size:13px}
-.clipcap a{color:var(--purple);text-decoration:none;font-weight:600}
-.clipcap a:hover{text-decoration:underline}
-
-.hidden{display:none!important}
-.presetrow{display:flex;gap:8px;flex-wrap:wrap}
-.presetrow select{max-width:230px}
-.empty{padding:32px;text-align:center;color:var(--muted);font-size:13px}
-.filelabel{cursor:pointer}
-.footerhint{color:#9AA3B8;font-size:11px;margin-top:24px;text-align:center}
-.score{display:inline-block;padding:3px 9px;border-radius:999px;font-weight:700;font-size:12px;background:var(--line)}
-.score.hi{background:rgba(31,181,116,.12);color:#138552}
-.score.mid{background:rgba(245,158,11,.14);color:#B45309}
-.score.lo{background:rgba(255,77,141,.12);color:#C22457}
-.clipinfo{margin-top:8px;font-size:12px;min-height:20px}
-.clipinfo b{display:block;margin:6px 0 2px;font-size:13px}
-.tagsline{color:var(--purple);word-break:break-word}
-.clipinfo button,.editbtn{margin-top:6px;padding:6px 10px;font-size:12px;width:100%}
-.ziprow{margin:0 0 12px}
-.adkey{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400;font-size:13px}
-.adkey input{width:auto}
-.ytthumb{position:relative;display:block;aspect-ratio:16/9;border-radius:var(--r-md);overflow:hidden;background:var(--video-bg);border:1px solid var(--line);text-decoration:none;box-shadow:var(--shadow-sm)}
-.ytthumb img{width:100%;height:100%;object-fit:cover;display:block;transition:.4s var(--ease)}
-.ytthumb:hover img{transform:scale(1.04);filter:brightness(.8)}
-.ytplay{position:absolute;inset:0;margin:auto;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(110deg,var(--pink),var(--purple));color:#fff;font-size:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
-.ytthumb small{position:absolute;left:12px;bottom:10px;color:#fff;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:999px}
-
-.modal{position:fixed;inset:0;background:rgba(14,18,32,.5);z-index:50;display:grid;place-items:center;padding:16px;backdrop-filter:blur(6px)}
-.modalbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);padding:26px;width:min(860px,100%);max-height:94vh;overflow:auto;box-shadow:var(--shadow-lg);color:var(--ink)}
-.modalbox video{width:100%;max-height:36vh;background:#000;border-radius:var(--r-md)}
-.edrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0}
-.edrow input{width:90px;padding:9px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)}
-.edchunk{display:grid;grid-template-columns:78px 1fr;gap:8px;margin:6px 0;align-items:center}
-.edchunk input{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)}
-.edchunk span{color:var(--muted);font-size:11px}
-
-/* ---------- Переключатель темы ---------- */
-.theme-row{display:flex;gap:10px;flex-wrap:wrap}
-.theme-btn{display:flex;align-items:center;gap:10px;padding:12px 16px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-weight:600;font-size:13px;box-shadow:var(--shadow-sm);transition:transform .4s var(--spring),border-color .3s,box-shadow .4s,background .3s}
-.theme-btn:hover{transform:translateY(-2px);border-color:var(--purple);box-shadow:var(--shadow-md)}
-.theme-btn.active{border-color:var(--purple);background:rgba(124,92,255,.08);box-shadow:0 0 0 3px rgba(124,92,255,.16)}
-.theme-swatch{width:20px;height:20px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
-.theme-swatch.light{background:linear-gradient(135deg,#F7F8FC,#DDE2EE)}
-.theme-swatch.dark{background:linear-gradient(135deg,#1A2033,#0B0E18)}
-.theme-swatch.system{background:linear-gradient(135deg,#F7F8FC 50%,#0B0E18 50%)}
-
-@media(max-width:850px){
-  .layout{grid-template-columns:1fr}
-  .side{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));top:auto;height:auto;margin:0;padding:6px;border-radius:24px;z-index:20}
-  .brand,.navlabel,.sidefoot{display:none}
-  .nav{flex-direction:row;gap:2px}
-  .nav button{flex:1;flex-direction:column;justify-content:center;gap:3px;font-size:10px;padding:8px 2px;border-radius:16px}
-  .nav button.active{color:#fff}
-  .ind{border-radius:16px}
-  .main{padding-bottom:130px}
-  .hero-art{display:none}
+/* ---------- Сайдбар (стеклянная панель) ---------- */
+.side {
+  position: sticky;
+  top: 0;
+  padding: 26px 18px;
+  margin: 16px 0 16px 16px;
+  height: calc(100vh - 32px);
+  border-radius: var(--r-xl);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  /* Матовое стекло: blur + saturate */
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow-md), inset 0 1px 0 var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  z-index: 5;
+  transition: background .5s var(--ease), border-color .3s;
 }
-@media(max-width:560px){
-  .grid,.stats{grid-template-columns:1fr}
-  .main{padding-left:14px;padding-right:14px}
-  .panel,.card{padding:20px}
-  .hero{padding-top:28px}
+
+/* Логотип и название */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px 28px;
+  font: 700 16px 'Space Grotesk', sans-serif;
+  letter-spacing: -.01em;
 }
-@media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, var(--purple), var(--cyan));
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6),
+              0 8px 20px rgba(124, 92, 255, .35);
+  flex: none;
+}
+
+.brand b { font-weight: 700; }
+.brand .brand-sub {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: .14em;
+  margin-left: auto;
+}
+
+/* Заголовок секции навигации */
+.navlabel {
+  color: #9AA3B8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  padding: 8px 12px 10px;
+}
+
+/* ---------- Навигация ---------- */
+.nav {
+  position: relative; /* для абсолютной пилюли .ind */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 14px;
+  text-align: left;
+  font-weight: 500;
+  font-size: 14px;
+  transition: color .3s var(--ease), transform .4s var(--spring), background .3s;
+}
+
+.nav button:hover { color: var(--ink); background: rgba(124, 92, 255, .06); }
+.nav button.active { color: #fff; background: transparent; }
+.nav button:active { transform: scale(.97); }
+
+.nav .ico { width: 22px; height: 22px; display: grid; place-items: center; flex: none; }
+.ic { width: 19px; height: 19px; }
+
+/* Пилюля активного пункта (создаётся через JS) */
+.ind {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--purple), #5B8CFF);
+  box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: transform .55s var(--spring), width .4s var(--ease), height .4s var(--ease);
+  z-index: 0;
+}
+
+.sidefoot {
+  margin-top: auto;
+  color: #9AA3B8;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 14px 12px 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* ============================================================
+   БЛОК 4. ОСНОВНОЙ КОНТЕНТ
+   ============================================================ */
+
+.main {
+  max-width: 1420px;
+  width: 100%;
+  padding: 30px clamp(18px, 4vw, 56px) 80px;
+  margin: 0 auto;
+  min-width: 0; /* защита от переполнения grid */
+}
+
+/* Верхняя строка с «таблетками» */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--ink-2);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  box-shadow: var(--shadow-sm);
+  transition: background .5s var(--ease), border-color .3s;
+}
+
+/* Индикатор статуса — зелёная точка с пульсацией */
+#systemState { color: var(--green); }
+#systemState::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(31, 181, 116, .16);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: .5; } }
+
+/* ---------- Hero (заголовок страницы) ---------- */
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 28px;
+  padding: 44px 0 30px;
+}
+
+.eyebrow {
+  color: var(--purple);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+h1 {
+  font: 700 clamp(32px, 4.4vw, 54px)/1.05 'Space Grotesk', sans-serif;
+  letter-spacing: -.035em;
+  margin: 12px 0 14px;
+  color: var(--ink);
+}
+
+/* Градиентный текст в <em> — «Короткие хиты» */
+h1 em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--purple) 10%, var(--pink) 50%, var(--cyan) 90%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: flow 12s ease-in-out infinite alternate; /* переливание */
+}
+@keyframes flow { to { background-position: 100% 0; } }
+
+.lead { color: var(--muted); max-width: 620px; font-size: 16px; }
+
+/* Декоративная плавающая иконка справа */
+.hero-art {
+  width: 168px;
+  height: 168px;
+  flex: none;
+  border-radius: 40%;
+  background: linear-gradient(145deg, rgba(124, 92, 255, .92), rgba(34, 199, 192, .8));
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55),
+              inset 0 -14px 34px rgba(0, 0, 0, .14),
+              0 30px 70px rgba(124, 92, 255, .32);
+  animation: bob 9s ease-in-out infinite alternate; /* покачивание */
+}
+@keyframes bob {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-12px) rotate(3deg); }
+}
+
+/* ---------- Статистика ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 10px 0 26px;
+}
+
+.stat {
+  padding: 20px 22px;
+  background: linear-gradient(160deg, var(--surface), var(--surface-2));
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+  transition: transform .5s var(--spring), box-shadow .4s, background .5s, border-color .3s;
+}
+
+/* Радиальное свечение под курсором (обновляется через JS) */
+.stat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0),
+              rgba(124, 92, 255, .10), transparent 60%);
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.stat:hover::after { opacity: 1; }
+
+.stat b {
+  font: 700 26px 'Space Grotesk', sans-serif;
+  display: block;
+  letter-spacing: -.02em;
+}
+.stat span { color: var(--muted); font-size: 12px; }
+
+/* ---------- Панели ---------- */
+.panel, .card {
+  background: linear-gradient(160deg, var(--surface), var(--surface-2));
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-md);
+  padding: 28px;
+  margin: 16px 0;
+  position: relative;
+  transition: background .5s var(--ease), border-color .3s;
+}
+
+.panel::after, .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0),
+              rgba(124, 92, 255, .07), transparent 62%);
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.panel:hover::after, .card:hover::after { opacity: 1; }
+
+.section-title {
+  font: 600 19px 'Space Grotesk', sans-serif;
+  letter-spacing: -.02em;
+  margin: 0 0 18px;
+  color: var(--ink);
+}
+
+/* ---------- Поля ввода ---------- */
+.field { margin-bottom: 18px; }
+.field label, .label {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.field input[type=text],
+.field select,
+.field input[type=number],
+select {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+  transition: border-color .3s, box-shadow .4s var(--ease), background .3s;
+}
+
+.field input:hover, select:hover { border-color: #C9CFDE; }
+.field input:focus, select:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px rgba(124, 92, 255, .14);
+}
+
+.hint { color: var(--muted); font-size: 12px; min-height: 18px; margin: 8px 0 0; }
+
+/* ---------- Dropzone ---------- */
+.drop {
+  border: 1.5px dashed var(--drop-border);
+  background: var(--drop-bg);
+  border-radius: var(--r-lg);
+  padding: 38px 24px;
+  text-align: center;
+  color: var(--ink-2);
+  transition: border-color .3s, background .3s, transform .5s var(--spring), box-shadow .4s;
+  margin-top: 6px;
+  position: relative;
+}
+
+/* Иконка облака с «парением» */
+.drop::before {
+  content: "☁";
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(124, 92, 255, .14), rgba(34, 199, 192, .14));
+  color: var(--purple);
+  font-size: 28px;
+  animation: float 5s ease-in-out infinite alternate;
+}
+@keyframes float { to { transform: translateY(-6px); } }
+
+.drop:hover, .drop.drag {
+  border-color: var(--purple);
+  background: linear-gradient(160deg, var(--surface), rgba(124, 92, 255, .05));
+  box-shadow: 0 10px 30px rgba(124, 92, 255, .12);
+}
+.drop.drag { transform: scale(1.01); }
+
+.drop b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+.drop small { color: var(--muted); font-size: 12px; }
+.drop button { margin-top: 14px; }
+
+/* ---------- Предпросмотр источника ---------- */
+.source-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.source-preview video,
+.source-preview iframe {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--video-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.preview-placeholder {
+  aspect-ratio: 16/9;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--surface-2);
+  text-align: center;
+  padding: 20px;
+  font-size: 13px;
+  transition: background .5s var(--ease), border-color .3s;
+}
+
+.audio-box {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  padding: 16px;
+  transition: background .5s var(--ease), border-color .3s;
+}
+.audio-box select { width: 100%; margin-top: 8px; }
+.audio-status { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+@media (max-width: 700px) {
+  .source-preview { grid-template-columns: 1fr; }
+}
+
+/* ---------- Сетка настроек ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+
+.rangehead {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.rangehead output { color: var(--purple); font-weight: 700; }
+
+/* ---------- Ползунки ---------- */
+input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-md);
+  transition: transform .3s var(--spring);
+}
+input[type=range]::-webkit-slider-thumb:active { transform: scale(1.15); }
+input[type=range]::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- Цветовые кружки ---------- */
+.swatches { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.swatches label { margin: 0; }
+.swatches input { position: absolute; opacity: 0; } /* скрыть радио */
+.swatches span {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  box-shadow: inset 0 0 0 3px var(--surface);
+  transition: transform .4s var(--spring), border-color .3s;
+}
+.swatches span:hover { transform: scale(1.1); }
+.swatches input:checked + span {
+  border-color: var(--purple);
+  outline: 2px solid rgba(124, 92, 255, .25);
+  outline-offset: 2px;
+}
+
+/* ---------- Переключатель (toggle) ---------- */
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  margin: 14px 0;
+  transition: background .5s var(--ease), border-color .3s;
+}
+
+/* Сам чекбокс превращаем в «переключатель» */
+.toggle input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 50px;
+  height: 30px;
+  border-radius: 15px;
+  background: #D5DAE6;
+  position: relative;
+  cursor: pointer;
+  transition: background .4s var(--ease);
+}
+.toggle input::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+  transition: transform .5s var(--spring);
+}
+.toggle input:checked { background: linear-gradient(135deg, var(--purple), #5B8CFF); }
+.toggle input:checked::before { transform: translateX(20px); }
+
+.toggle b { display: block; font-size: 14px; }
+.toggle small { color: var(--muted); font-size: 12px; }
+
+/* ---------- Кнопки ---------- */
+.btn {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  padding: 13px 22px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -.01em;
+  transition: transform .45s var(--spring), box-shadow .4s var(--ease),
+              filter .3s, background .3s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn:active:not(:disabled) { transform: scale(.96); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Главная кнопка — градиент + блик */
+.primary {
+  background: linear-gradient(135deg, var(--purple), #5B8CFF 60%, var(--cyan));
+  background-size: 180% 100%;
+  color: #fff;
+  box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.primary:hover:not(:disabled) {
+  background-position: 100% 0;
+  box-shadow: 0 16px 40px rgba(124, 92, 255, .4);
+}
+/* Бегущий блик */
+.primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+  transform: skewX(-20deg);
+  animation: shine 5s ease-in-out infinite;
+}
+@keyframes shine {
+  0%, 55% { left: -60%; }
+  100% { left: 140%; }
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-sm);
+}
+.secondary:hover:not(:disabled) { border-color: #C4CBDB; box-shadow: var(--shadow-md); }
+
+.danger {
+  background: rgba(229, 72, 107, .08);
+  color: var(--red);
+  border: 1px solid rgba(229, 72, 107, .24);
+}
+.danger:hover:not(:disabled) { background: rgba(229, 72, 107, .14); }
+
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.error { color: var(--red); min-height: 20px; font-size: 13px; margin: 8px 0 0; }
+
+/* ============================================================
+   БЛОК 5. СТРАНИЦЫ (переключение разделов)
+   ============================================================ */
+
+.page { display: none; }
+.page.active { display: block; animation: pg .6s var(--ease); }
+
+/* Появление дочерних блоков с задержкой — «каскад» */
+.page.active > * { animation: rise .7s var(--ease) both; }
+.page.active > :nth-child(2) { animation-delay: .05s; }
+.page.active > :nth-child(3) { animation-delay: .1s; }
+.page.active > :nth-child(4) { animation-delay: .15s; }
+.page.active > :nth-child(5) { animation-delay: .2s; }
+
+@keyframes pg { from { opacity: 0; } }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px) scale(.99); filter: blur(6px); }
+}
+
+/* ---------- Очередь и история ---------- */
+.queueitem, .historyitem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 15px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.queueitem:last-child, .historyitem:last-child { border: 0; }
+
+.muted { color: var(--muted); font-size: 12px; }
+
+.progress {
+  height: 8px;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan), var(--purple));
+  background-size: 200% 100%;
+  animation: flow 3s linear infinite;
+  transition: width .7s var(--ease);
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tag.ok { background: rgba(31, 181, 116, .12); color: #138552; }
+.tag.bad { background: rgba(229, 72, 107, .12); color: var(--red); }
+
+/* ---------- Карточки клипов ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+}
+.clipcard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 12px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: transform .5s var(--spring), box-shadow .4s,
+              background .5s, border-color .3s;
+}
+.clipcard:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+.clipcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0),
+              rgba(124, 92, 255, .10), transparent 60%);
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.clipcard:hover::after { opacity: 1; }
+
+.clipcard video {
+  width: 100%;
+  aspect-ratio: 9/16;
+  object-fit: contain;
+  background: var(--video-bg);
+  border-radius: 10px;
+}
+.clipcap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.clipcap a { color: var(--purple); text-decoration: none; font-weight: 600; }
+.clipcap a:hover { text-decoration: underline; }
+
+/* ============================================================
+   БЛОК 6. ВСПОМОГАТЕЛЬНЫЕ КЛАССЫ
+   ============================================================ */
+
+.hidden { display: none !important; }
+.presetrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.presetrow select { max-width: 230px; }
+.empty { padding: 32px; text-align: center; color: var(--muted); font-size: 13px; }
+.filelabel { cursor: pointer; }
+.footerhint { color: #9AA3B8; font-size: 11px; margin-top: 24px; text-align: center; }
+
+/* Оценка клипа */
+.score {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  background: var(--line);
+}
+.score.hi { background: rgba(31, 181, 116, .12); color: #138552; }
+.score.mid { background: rgba(245, 158, 11, .14); color: #B45309; }
+.score.lo { background: rgba(255, 77, 141, .12); color: #C22457; }
+
+.clipinfo { margin-top: 8px; font-size: 12px; min-height: 20px; }
+.clipinfo b { display: block; margin: 6px 0 2px; font-size: 13px; }
+.tagsline { color: var(--purple); word-break: break-word; }
+.clipinfo button, .editbtn { margin-top: 6px; padding: 6px 10px; font-size: 12px; width: 100%; }
+.ziprow { margin: 0 0 12px; }
+.adkey { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-weight: 400; font-size: 13px; }
+.adkey input { width: auto; }
+
+/* YouTube-превью */
+.ytthumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16/9;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--video-bg);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+}
+.ytthumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: .4s var(--ease);
+}
+.ytthumb:hover img { transform: scale(1.04); filter: brightness(.8); }
+.ytplay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(110deg, var(--pink), var(--purple));
+  color: #fff;
+  font-size: 22px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+}
+.ytthumb small {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  color: #fff;
+  background: rgba(0, 0, 0, .65);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* ---------- Модальное окно редактора ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 18, 32, .5);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  backdrop-filter: blur(6px);
+}
+.modalbox {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 26px;
+  width: min(860px, 100%);
+  max-height: 94vh;
+  overflow: auto;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+}
+.modalbox video {
+  width: 100%;
+  max-height: 36vh;
+  background: #000;
+  border-radius: var(--r-md);
+}
+.edrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.edrow input {
+  width: 90px;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink);
+}
+.edchunk {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+  margin: 6px 0;
+  align-items: center;
+}
+.edchunk input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink);
+}
+.edchunk span { color: var(--muted); font-size: 11px; }
+
+/* ============================================================
+   БЛОК 7. ПЕРЕКЛЮЧАТЕЛЬ ТЕМЫ
+   ============================================================ */
+
+.theme-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .4s var(--spring), border-color .3s,
+              box-shadow .4s, background .3s;
+}
+.theme-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--purple);
+  box-shadow: var(--shadow-md);
+}
+.theme-btn.active {
+  border-color: var(--purple);
+  background: rgba(124, 92, 255, .08);
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, .16);
+}
+
+/* Миниатюра-образец темы */
+.theme-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+}
+.theme-swatch.light { background: linear-gradient(135deg, #F7F8FC, #DDE2EE); }
+.theme-swatch.dark { background: linear-gradient(135deg, #1A2033, #0B0E18); }
+.theme-swatch.system { background: linear-gradient(135deg, #F7F8FC 50%, #0B0E18 50%); }
+
+/* ============================================================
+   БЛОК 8. АДАПТИВНОСТЬ
+   ============================================================ */
+
+/* Планшеты и телефоны: сайдбар → нижняя плашка */
+@media (max-width: 850px) {
+  .layout { grid-template-columns: 1fr; }
+  .side {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    top: auto;
+    height: auto;
+    margin: 0;
+    padding: 6px;
+    border-radius: 24px;
+    z-index: 20;
+  }
+  .brand, .navlabel, .sidefoot { display: none; }
+  .nav { flex-direction: row; gap: 2px; }
+  .nav button {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    padding: 8px 2px;
+    border-radius: 16px;
+  }
+  .nav button.active { color: #fff; }
+  .ind { border-radius: 16px; }
+  .main { padding-bottom: 130px; }
+  .hero-art { display: none; }
+}
+
+/* Узкие телефоны: одна колонка */
+@media (max-width: 560px) {
+  .grid, .stats { grid-template-columns: 1fr; }
+  .main { padding-left: 14px; padding-right: 14px; }
+  .panel, .card { padding: 20px; }
+  .hero { padding-top: 28px; }
+}
+
+/* Уважение к prefers-reduced-motion: отключаем анимации */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 </style>
 </head>
 <body>
+
+<!-- ============================================================
+     РАЗМЕТКА
+     ============================================================ -->
 <div class="layout">
 
-<aside class="side">
-  <div class="brand">
-    <span class="logo">▶</span>
-    <span>CLIPPER</span>
-    <span class="brand-sub">STUDIO</span>
-  </div>
-  <div class="navlabel">WORKSPACE</div>
-  <nav class="nav">
-    <button class="active" data-page="home">
-      <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5M6.5 9.8V19h11V9.8"/></svg></span>Главная
-    </button>
-    <button data-page="projects">
-      <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5" width="15" height="14" rx="3"/><path d="M4.5 10h15"/></svg></span>Мои проекты
-    </button>
-    <button data-page="queue">
-      <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4l2.5 2"/></svg></span>Очередь
-    </button>
-    <button data-page="history">
-      <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.8v3.4h3.4M12 9v3l2 1.2"/></svg></span>История
-    </button>
-    <button data-page="settings">
-      <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14M5 16h14"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg></span>Настройки
-    </button>
-  </nav>
-  <div class="sidefoot">AI VIDEO WORKSPACE<br>Локальная обработка на компьютере</div>
-</aside>
+  <!-- ============================================================
+       САЙДБАР
+       ============================================================ -->
+  <aside class="side">
+    <div class="brand">
+      <span class="logo">▶</span>
+      <span>CLIPPER</span>
+      <span class="brand-sub">STUDIO</span>
+    </div>
+    <div class="navlabel">WORKSPACE</div>
 
-<main class="main">
+    <nav class="nav">
+      <!-- data-page связывает кнопку со страницей #page-<name> -->
+      <button class="active" data-page="home">
+        <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5M6.5 9.8V19h11V9.8"/></svg></span>Главная
+      </button>
+      <button data-page="projects">
+        <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5" width="15" height="14" rx="3"/><path d="M4.5 10h15"/></svg></span>Мои проекты
+      </button>
+      <button data-page="queue">
+        <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4l2.5 2"/></svg></span>Очередь
+      </button>
+      <button data-page="history">
+        <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.8v3.4h3.4M12 9v3l2 1.2"/></svg></span>История
+      </button>
+      <button data-page="settings">
+        <span class="ico"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14M5 16h14"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg></span>Настройки
+      </button>
+    </nav>
 
-  <div class="top">
-    <span class="pill">AI VIDEO WORKSPACE · RU</span>
-    <span class="pill" id="systemState">ГОТОВ К РАБОТЕ</span>
-  </div>
+    <div class="sidefoot">AI VIDEO WORKSPACE<br>Локальная обработка на компьютере</div>
+  </aside>
 
-  <section class="page active" id="page-home">
+  <!-- ============================================================
+       ОСНОВНОЙ КОНТЕНТ
+       ============================================================ -->
+  <main class="main">
 
-    <div class="hero">
-      <div>
-        <div class="eyebrow">Create · Cut · Publish</div>
-        <h1>Длинные видео.<br><em>Короткие хиты.</em></h1>
-        <p class="lead">Добавь ссылку или перетащи видеофайл. Clipper найдёт интересные фрагменты, создаст вертикальные клипы и при необходимости вставит рекламу.</p>
-      </div>
-      <div class="hero-art">
-        <svg viewBox="0 0 24 24" width="62" height="62" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>
-      </div>
+    <!-- Верхняя строка -->
+    <div class="top">
+      <span class="pill">AI VIDEO WORKSPACE · RU</span>
+      <span class="pill" id="systemState">ГОТОВ К РАБОТЕ</span>
     </div>
 
-    <div class="stats">
-      <div class="stat"><b id="statHistory">0</b><span>Обработок в истории</span></div>
-      <div class="stat"><b id="statQueue">0</b><span>Задач в очереди</span></div>
-      <div class="stat"><b id="statClips">0</b><span>Готовых клипов</span></div>
-    </div>
+    <!-- ============================================================
+         СТРАНИЦА 1: ГЛАВНАЯ
+         ============================================================ -->
+    <section class="page active" id="page-home">
 
-    <div class="panel">
-      <h2 class="section-title">Новый проект</h2>
-
-      <div class="field">
-        <label for="url">Ссылка на YouTube</label>
-        <input id="url" type="text" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
-        <p class="hint" id="hint">Или загрузи локальный видеофайл ниже.</p>
-        <div class="actions">
-          <button class="btn primary" id="startTop">✦ Добавить в очередь и нарезать</button>
-        </div>
-      </div>
-
-      <div class="drop" id="drop">
-        <b>Перетащи видео сюда</b>
-        <small>MP4, MOV, MKV или WEBM · также можно выбрать файл</small><br>
-        <input id="file" type="file" accept="video/*" hidden>
-        <button class="btn secondary" id="choose">Выбрать файл</button>
-        <div id="fileName" class="muted" style="margin-top:8px"></div>
-      </div>
-
-      <div class="source-preview">
+      <!-- Hero-блок -->
+      <div class="hero">
         <div>
-          <div class="label">Предпросмотр исходного видео</div>
-          <div id="sourcePreview" class="preview-placeholder">Здесь появится видео после загрузки файла<br>или вставки ссылки.</div>
+          <div class="eyebrow">Create · Cut · Publish</div>
+          <h1>Длинные видео.<br><em>Короткие хиты.</em></h1>
+          <p class="lead">Добавь ссылку или перетащи видеофайл. Clipper найдёт интересные фрагменты, создаст вертикальные клипы и при необходимости вставит рекламу.</p>
         </div>
-        <div class="audio-box">
-          <label for="audioTrack"><b>Доступная озвучка</b></label>
-          <select id="audioTrack" disabled><option value="">Сначала добавь видео</option></select>
-          <div class="audio-status" id="audioStatus">Список дорожек появится после анализа источника.</div>
+        <div class="hero-art">
+          <svg viewBox="0 0 24 24" width="62" height="62" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>
         </div>
       </div>
 
-      <div class="grid">
+      <!-- Статистика -->
+      <div class="stats">
+        <div class="stat"><b id="statHistory">0</b><span>Обработок в истории</span></div>
+        <div class="stat"><b id="statQueue">0</b><span>Задач в очереди</span></div>
+        <div class="stat"><b id="statClips">0</b><span>Готовых клипов</span></div>
+      </div>
+
+      <!-- Панель «Новый проект» -->
+      <div class="panel">
+        <h2 class="section-title">Новый проект</h2>
+
+        <!-- Поле ссылки YouTube -->
         <div class="field">
-          <label>Пресет настроек</label>
+          <label for="url">Ссылка на YouTube</label>
+          <input id="url" type="text" placeholder="https://youtube.com/watch?v=…" autocomplete="off">
+          <p class="hint" id="hint">Или загрузи локальный видеофайл ниже.</p>
+          <div class="actions">
+            <button class="btn primary" id="startTop">✦ Добавить в очередь и нарезать</button>
+          </div>
+        </div>
+
+        <!-- Dropzone: перетаскивание файла -->
+        <div class="drop" id="drop">
+          <b>Перетащи видео сюда</b>
+          <small>MP4, MOV, MKV или WEBM · также можно выбрать файл</small><br>
+          <input id="file" type="file" accept="video/*" hidden>
+          <button class="btn secondary" id="choose">Выбрать файл</button>
+          <div id="fileName" class="muted" style="margin-top:8px"></div>
+        </div>
+
+        <!-- Предпросмотр источника + выбор дорожки -->
+        <div class="source-preview">
+          <div>
+            <div class="label">Предпросмотр исходного видео</div>
+            <div id="sourcePreview" class="preview-placeholder">Здесь появится видео после загрузки файла<br>или вставки ссылки.</div>
+          </div>
+          <div class="audio-box">
+            <label for="audioTrack"><b>Доступная озвучка</b></label>
+            <select id="audioTrack" disabled><option value="">Сначала добавь видео</option></select>
+            <div class="audio-status" id="audioStatus">Список дорожек появится после анализа источника.</div>
+          </div>
+        </div>
+
+        <!-- Сетка настроек: пресет, модель, ползунки, цвет -->
+        <div class="grid">
+          <div class="field">
+            <label>Пресет настроек</label>
+            <div class="presetrow">
+              <select id="presetSelect"><option value="">Выбрать пресет…</option></select>
+              <button class="btn secondary" id="loadPreset">Применить</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="model">Скорость распознавания</label>
+            <select id="model">
+              <option value="base">Быстро — рекомендуется</option>
+              <option value="small">Точнее — медленнее</option>
+              <option value="tiny">Максимально быстро</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Количество клипов <output id="clipsV">3</output></label>
+            <input type="range" id="clips" min="1" max="20" value="3">
+          </div>
+          <div class="field">
+            <label>Длина клипа <output id="lengthV">40 сек.</output></label>
+            <input type="range" id="length" min="10" max="120" step="5" value="40">
+          </div>
+          <div class="field">
+            <label>Размер субтитров <output id="fontV">84</output></label>
+            <input type="range" id="fontSize" min="42" max="112" step="2" value="84">
+          </div>
+          <fieldset class="field">
+            <legend>Цвет субтитров</legend>
+            <div class="swatches">
+              <label><input type="radio" name="style" value="white" checked><span style="background:#fff"></span></label>
+              <label><input type="radio" name="style" value="yellow"><span style="background:#ffe500"></span></label>
+              <label><input type="radio" name="style" value="pink"><span style="background:#ff5c9a"></span></label>
+              <label><input type="radio" name="style" value="cyan"><span style="background:#54e5d8"></span></label>
+              <input type="color" id="customColor" value="#a58cff" aria-label="Свой цвет">
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Положение и анимация субтитров -->
+        <div class="grid">
+          <div class="field">
+            <label>Положение субтитров</label>
+            <select id="subPos">
+              <option value="bottom">Снизу</option>
+              <option value="center">По центру</option>
+              <option value="top">Сверху</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Анимация слов</label>
+            <select id="subAnim">
+              <option value="none">Без анимации</option>
+              <option value="pop">Pop — слово «выпрыгивает»</option>
+              <option value="fade">Плавное появление</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Реклама -->
+        <div class="field">
+          <label>Реклама</label>
           <div class="presetrow">
-            <select id="presetSelect"><option value="">Выбрать пресет…</option></select>
-            <button class="btn secondary" id="loadPreset">Применить</button>
+            <select id="adChoice"><option value="">Встроенная реклама</option></select>
+            <button class="btn secondary" id="adAdd" type="button">＋ Своя реклама</button>
+            <input type="file" id="adFile" accept="video/*" hidden>
           </div>
+          <label class="adkey"><input type="checkbox" id="adKey" checked> Убрать зелёный фон (хромакей)</label>
         </div>
-        <div class="field">
-          <label for="model">Скорость распознавания</label>
-          <select id="model">
-            <option value="base">Быстро — рекомендуется</option>
-            <option value="small">Точнее — медленнее</option>
-            <option value="tiny">Максимально быстро</option>
-          </select>
+
+        <!-- Toggle вставки рекламы -->
+        <label class="toggle">
+          <input id="insertAd" type="checkbox" checked>
+          <span><b>Вставлять рекламу NATRIA VPN</b><small>Рекламный ролик в середине каждого клипа</small></span>
+        </label>
+
+        <div class="actions">
+          <button class="btn primary" id="start">✦ Добавить в очередь и нарезать</button>
+          <button class="btn secondary" id="savePreset">Сохранить пресет</button>
         </div>
-        <div class="field">
-          <label>Количество клипов <output id="clipsV">3</output></label>
-          <input type="range" id="clips" min="1" max="20" value="3">
-        </div>
-        <div class="field">
-          <label>Длина клипа <output id="lengthV">40 сек.</output></label>
-          <input type="range" id="length" min="10" max="120" step="5" value="40">
-        </div>
-        <div class="field">
-          <label>Размер субтитров <output id="fontV">84</output></label>
-          <input type="range" id="fontSize" min="42" max="112" step="2" value="84">
-        </div>
-        <fieldset class="field">
-          <legend>Цвет субтитров</legend>
-          <div class="swatches">
-            <label><input type="radio" name="style" value="white" checked><span style="background:#fff"></span></label>
-            <label><input type="radio" name="style" value="yellow"><span style="background:#ffe500"></span></label>
-            <label><input type="radio" name="style" value="pink"><span style="background:#ff5c9a"></span></label>
-            <label><input type="radio" name="style" value="cyan"><span style="background:#54e5d8"></span></label>
-            <input type="color" id="customColor" value="#a58cff" aria-label="Свой цвет">
-          </div>
-        </fieldset>
+        <p class="error" id="err"></p>
       </div>
 
-      <div class="grid">
-        <div class="field">
-          <label>Положение субтитров</label>
-          <select id="subPos">
-            <option value="bottom">Снизу</option>
-            <option value="center">По центру</option>
-            <option value="top">Сверху</option>
-          </select>
+      <!-- Последние клипы -->
+      <div class="panel">
+        <div class="actions" style="justify-content:space-between">
+          <h2 class="section-title" style="margin:0">Последние клипы</h2>
+          <button class="btn secondary" data-goto="history">Вся история →</button>
         </div>
-        <div class="field">
-          <label>Анимация слов</label>
-          <select id="subAnim">
-            <option value="none">Без анимации</option>
-            <option value="pop">Pop — слово «выпрыгивает»</option>
-            <option value="fade">Плавное появление</option>
-          </select>
+        <div id="recentClips" class="empty">Пока нет обработанных видео.</div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         СТРАНИЦА 2: МОИ ПРОЕКТЫ
+         ============================================================ -->
+    <section class="page" id="page-projects">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">LIBRARY</div>
+          <h1>Мои проекты</h1>
+          <p class="lead">Повторно запускай нарезку из сохранённого исходника — без повторного скачивания YouTube.</p>
         </div>
       </div>
+      <div class="panel">
+        <h2 class="section-title">Сохранённые исходники</h2>
+        <div id="projectList" class="empty">Проекты появятся после первой обработки.</div>
+      </div>
+    </section>
 
-      <div class="field">
-        <label>Реклама</label>
-        <div class="presetrow">
-          <select id="adChoice"><option value="">Встроенная реклама</option></select>
-          <button class="btn secondary" id="adAdd" type="button">＋ Своя реклама</button>
-          <input type="file" id="adFile" accept="video/*" hidden>
+    <!-- ============================================================
+         СТРАНИЦА 3: ОЧЕРЕДЬ
+         ============================================================ -->
+    <section class="page" id="page-queue">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">PROCESSING</div>
+          <h1>Очередь обработки</h1>
+          <p class="lead">Текущая задача, процент выполнения и следующие проекты.</p>
         </div>
-        <label class="adkey"><input type="checkbox" id="adKey" checked> Убрать зелёный фон (хромакей)</label>
+      </div>
+      <div class="panel">
+        <div class="actions" style="justify-content:space-between">
+          <h2 class="section-title" style="margin:0">Задачи</h2>
+          <button class="btn danger" id="cancel">Отменить текущую</button>
+        </div>
+        <div id="queueList" class="empty">Очередь пуста.</div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         СТРАНИЦА 4: ИСТОРИЯ
+         ============================================================ -->
+    <section class="page" id="page-history">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">ARCHIVE</div>
+          <h1>История</h1>
+          <p class="lead">Все обработанные видео, готовые клипы и настройки прошлых запусков.</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div id="historyList" class="empty">История пока пуста.</div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         СТРАНИЦА 5: НАСТРОЙКИ
+         ============================================================ -->
+    <section class="page" id="page-settings">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">PREFERENCES</div>
+          <h1>Настройки</h1>
+          <p class="lead">Управление сохранёнными пресетами и темой оформления.</p>
+        </div>
       </div>
 
-      <label class="toggle">
-        <input id="insertAd" type="checkbox" checked>
-        <span><b>Вставлять рекламу NATRIA VPN</b><small>Рекламный ролик в середине каждого клипа</small></span>
-      </label>
-
-      <div class="actions">
-        <button class="btn primary" id="start">✦ Добавить в очередь и нарезать</button>
-        <button class="btn secondary" id="savePreset">Сохранить пресет</button>
+      <!-- Переключатель темы -->
+      <div class="panel">
+        <h2 class="section-title">Тема оформления</h2>
+        <div class="theme-row" id="themeRow">
+          <button class="theme-btn" data-theme-val="light">
+            <span class="theme-swatch light"></span>
+            <span>Светлая</span>
+          </button>
+          <button class="theme-btn" data-theme-val="dark">
+            <span class="theme-swatch dark"></span>
+            <span>Тёмная</span>
+          </button>
+          <button class="theme-btn" data-theme-val="system">
+            <span class="theme-swatch system"></span>
+            <span>Системная</span>
+          </button>
+        </div>
       </div>
-      <p class="error" id="err"></p>
-    </div>
 
-    <div class="panel">
-      <div class="actions" style="justify-content:space-between">
-        <h2 class="section-title" style="margin:0">Последние клипы</h2>
-        <button class="btn secondary" data-goto="history">Вся история →</button>
+      <!-- Пресеты -->
+      <div class="panel">
+        <h2 class="section-title">Пресеты</h2>
+        <div id="presetList" class="empty">Сохранённых пресетов пока нет.</div>
       </div>
-      <div id="recentClips" class="empty">Пока нет обработанных видео.</div>
-    </div>
-  </section>
 
-  <section class="page" id="page-projects">
-    <div class="hero">
-      <div>
-        <div class="eyebrow">LIBRARY</div>
-        <h1>Мои проекты</h1>
-        <p class="lead">Повторно запускай нарезку из сохранённого исходника — без повторного скачивания YouTube.</p>
+      <!-- Информация о языке -->
+      <div class="panel">
+        <h2 class="section-title">Язык</h2>
+        <div class="tag ok">Русская дорожка · автоматический выбор</div>
+        <p class="muted">Для ссылок YouTube приложение проверяет наличие русской аудиодорожки. Для локальных файлов распознавание принудительно настроено на русский язык.</p>
+        <div class="tag ok">Рекламная вставка · включается отдельно для каждого проекта</div>
       </div>
-    </div>
-    <div class="panel">
-      <h2 class="section-title">Сохранённые исходники</h2>
-      <div id="projectList" class="empty">Проекты появятся после первой обработки.</div>
-    </div>
-  </section>
+    </section>
 
-  <section class="page" id="page-queue">
-    <div class="hero">
-      <div>
-        <div class="eyebrow">PROCESSING</div>
-        <h1>Очередь обработки</h1>
-        <p class="lead">Текущая задача, процент выполнения и следующие проекты.</p>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="actions" style="justify-content:space-between">
-        <h2 class="section-title" style="margin:0">Задачи</h2>
-        <button class="btn danger" id="cancel">Отменить текущую</button>
-      </div>
-      <div id="queueList" class="empty">Очередь пуста.</div>
-    </div>
-  </section>
-
-  <section class="page" id="page-history">
-    <div class="hero">
-      <div>
-        <div class="eyebrow">ARCHIVE</div>
-        <h1>История</h1>
-        <p class="lead">Все обработанные видео, готовые клипы и настройки прошлых запусков.</p>
-      </div>
-    </div>
-    <div class="panel">
-      <div id="historyList" class="empty">История пока пуста.</div>
-    </div>
-  </section>
-
-  <section class="page" id="page-settings">
-    <div class="hero">
-      <div>
-        <div class="eyebrow">PREFERENCES</div>
-        <h1>Настройки</h1>
-        <p class="lead">Управление сохранёнными пресетами и темой оформления.</p>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2 class="section-title">Тема оформления</h2>
-      <div class="theme-row" id="themeRow">
-        <button class="theme-btn" data-theme-val="light">
-          <span class="theme-swatch light"></span>
-          <span>Светлая</span>
-        </button>
-        <button class="theme-btn" data-theme-val="dark">
-          <span class="theme-swatch dark"></span>
-          <span>Тёмная</span>
-        </button>
-        <button class="theme-btn" data-theme-val="system">
-          <span class="theme-swatch system"></span>
-          <span>Системная</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2 class="section-title">Пресеты</h2>
-      <div id="presetList" class="empty">Сохранённых пресетов пока нет.</div>
-    </div>
-    <div class="panel">
-      <h2 class="section-title">Язык</h2>
-      <div class="tag ok">Русская дорожка · автоматический выбор</div>
-      <p class="muted">Для ссылок YouTube приложение проверяет наличие русской аудиодорожки. Для локальных файлов распознавание принудительно настроено на русский язык.</p>
-      <div class="tag ok">Рекламная вставка · включается отдельно для каждого проекта</div>
-    </div>
-  </section>
-
-  <div class="footerhint">Проекты и настройки хранятся локально на этом компьютере. Перед повторной нарезкой сохранённого источника исходник не скачивается заново.</div>
-</main>
+    <div class="footerhint">Проекты и настройки хранятся локально на этом компьютере. Перед повторной нарезкой сохранённого источника исходник не скачивается заново.</div>
+  </main>
 </div>
 
+<!-- ============================================================
+     ПОДКЛЮЧЕНИЕ ДВИЖКА
+     ------------------------------------------------------------
+     engine.js перехватывает fetch('/api/*') и делает нарезку.
+     Должен быть подключён ДО скриптов интерфейса.
+     ============================================================ -->
 <script src="engine.js"></script>
-<script>
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let uploaded=null,historyData=[],queueData=[],pollTimer=null,customColor=false,audioTracks=[],audioTimer=null,previewSource="";
-function page(name){$$('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));$$('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===name));}
-$$('.nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));$$('[data-goto]').forEach(b=>b.onclick=()=>page(b.dataset.goto));
-for(const [id,out,suffix] of [['clips','clipsV',''],['length','lengthV',' сек.'],['fontSize','fontV','']])$('#'+id).oninput=()=>$('#'+out).textContent=$('#'+id).value+suffix;
-$('#choose').onclick=()=>$('#file').click();
-$('#file').onchange=()=>uploadFile($('#file').files[0]);
-async function uploadFile(file){if(!file)return;$('#fileName').textContent='Загружаю '+file.name+'…';try{const r=await fetch('/api/upload',{method:'POST',headers:{'X-Filename':encodeURIComponent(file.name)},body:file});const j=await r.json();if(!r.ok)throw Error(j.error);uploaded=j;$('#fileName').textContent='✓ '+file.name+' готов к обработке';$('#url').value='';$('#hint').textContent='Выбран локальный файл.';showSourcePreview('/upload-preview/'+encodeURIComponent(j.source.split(/[\\\\/]/).pop()));loadAudioTracks(j.source)}catch(e){$('#fileName').textContent='Ошибка загрузки: '+e.message}}
-const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>uploadFile(e.dataTransfer.files[0]));
-function cfg(){return {clips:+$('#clips').value,length:+$('#length').value,font_size:+$('#fontSize').value,model:$('#model').value,style:customColor?$('#customColor').value:($('[name=style]:checked')?.value||'white'),subs:'ru',insert_ad:$('#insertAd').checked,audio:$('#audioTrack').value}}
-function getPresets(){try{return JSON.parse(localStorage.getItem('clipperPresets')||'{}')}catch{return {}}}
-function refreshPresets(){const p=getPresets(),sel=$('#presetSelect');sel.innerHTML='<option value="">Выбрать пресет…</option>'+Object.keys(p).map(n=>`<option>${esc(n)}</option>`).join('');$('#presetList').innerHTML=Object.keys(p).length?Object.keys(p).map(n=>`<div class="historyitem"><b>${esc(n)}</b><button class="btn danger" data-delpreset="${esc(n)}">Удалить</button></div>`).join(''):'<div class="empty">Сохранённых пресетов пока нет.</div>';$$('[data-delpreset]').forEach(b=>b.onclick=()=>{let p=getPresets();delete p[b.dataset.delpreset];localStorage.setItem('clipperPresets',JSON.stringify(p));refreshPresets()})}
-$('#savePreset').onclick=()=>{const name=prompt('Название пресета, например AUTO.MOOD:');if(!name)return;const p=getPresets();p[name]=cfg();localStorage.setItem('clipperPresets',JSON.stringify(p));refreshPresets();$('#presetSelect').value=name};
-$('#loadPreset').onclick=()=>{const p=getPresets()[$('#presetSelect').value];if(!p)return;$('#clips').value=p.clips;$('#length').value=p.length;$('#fontSize').value=p.font_size;$('#model').value=p.model;$('#insertAd').checked=p.insert_ad;$('#clips').dispatchEvent(new Event('input'));$('#length').dispatchEvent(new Event('input'));$('#fontSize').dispatchEvent(new Event('input'));if(p.style.startsWith('#')){$('#customColor').value=p.style;customColor=true}else{$(`[name=style][value="${p.style}"]`).checked=true;customColor=false}};
-$('#customColor').oninput=()=>customColor=true;$$('[name=style]').forEach(r=>r.onchange=()=>customColor=false);
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function cleanSource(value){let s=String(value||'').trim();s=s.replace(/^['\"“”]+|['\"“”]+$/g,'').trim();return s}
-async function start(sourceOverride=null,titleOverride=null,project=null){const source=cleanSource(sourceOverride||(uploaded?.source)||$('#url').value);if(!source){$('#err').textContent='Вставь ссылку или загрузи видеофайл.';return}const b={...cfg(),source,title:titleOverride||uploaded?.name||source,project};$('#err').textContent='';try{const r=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);$('#err').textContent='Добавлено в очередь.';page('queue');refreshStatus()}catch(e){$('#err').textContent=e.message}}
-function youtubeId(value){try{const x=new URL(value);if(x.hostname.includes('youtu.be'))return x.pathname.slice(1);if(x.hostname.includes('youtube.com'))return x.searchParams.get('v')||x.pathname.split('/').filter(Boolean).pop()}catch{}return null}
-function showSourcePreview(src){previewSource=src;const box=$('#sourcePreview');if(src.startsWith('/upload-preview/'))box.innerHTML=`<video controls preload="metadata" src="${ENG.url(src)}"></video>`;else if(src.startsWith('https://www.youtube-nocookie.com/embed/')){const id=src.split('/embed/')[1];box.innerHTML=`<a class="ytthumb" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" onerror="this.remove()"><span class="ytplay">▶</span><small>Открыть на YouTube</small></a>`}else box.innerHTML='<div class="preview-placeholder">Здесь появится видео после загрузки файла<br>или вставки ссылки.</div>'}
-async function loadAudioTracks(source){if(!source)return;$('#audioStatus').textContent='Ищу доступные аудиодорожки…';$('#audioTrack').disabled=true;try{const r=await fetch('/api/audio?url='+encodeURIComponent(source)),j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Не удалось прочитать аудио');audioTracks=j.langs||[];const sel=$('#audioTrack');sel.innerHTML='';if(!audioTracks.length){sel.innerHTML='<option value="">Оригинальная дорожка (автоматически)</option>';sel.disabled=true;$('#audioStatus').textContent='У ролика одна озвучка — будет использована она.';return}audioTracks.forEach((t,i)=>{const opt=document.createElement('option');opt.value=t[0];opt.textContent=(t[1]||t[0]||'Оригинал')+(t[2]?' · оригинал':'');sel.append(opt)});const ru=audioTracks.find(t=>t[0]==='ru'||t[0].startsWith('ru-'));if(ru)sel.value=ru[0];$('#audioTrack').disabled=false;$('#audioStatus').textContent=`Найдено дорожек: ${audioTracks.length}. По умолчанию выбрана русская, если она доступна.`}catch(e){audioTracks=[];$('#audioTrack').innerHTML='<option value="">Оригинальная дорожка (автоматически)</option>';$('#audioTrack').disabled=true;$('#audioStatus').textContent='Список озвучек получить не удалось — будет взята оригинальная дорожка. Можно запускать нарезку.'}}
-$('#url').addEventListener('input',()=>{clearTimeout(audioTimer);uploaded=null;const raw=$('#url').value,value=cleanSource(raw);if(value!==raw.trim())$('#url').value=value;const id=youtubeId(value);if(id){$('#hint').textContent='Ссылка распознана. Нажми кнопку «Добавить в очередь и нарезать» выше, чтобы начать обработку.';showSourcePreview('https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id));$('#audioTrack').innerHTML='<option value="">Оригинальная дорожка (автоматически)</option>';$('#audioTrack').disabled=true;$('#audioStatus').textContent='Ищу доступные озвучки… Можно сразу запускать нарезку — будет оригинал.';audioTimer=setTimeout(()=>loadAudioTracks(value),700)}else if(!value){$('#hint').textContent='Или загрузи локальный видеофайл ниже.';showSourcePreview('');$('#audioTrack').innerHTML='<option value="">Сначала добавь видео</option>';$('#audioTrack').disabled=true}else{$('#hint').textContent='Проверь ссылку YouTube. После распознавания появится предпросмотр.';showSourcePreview('');$('#audioTrack').innerHTML='<option value="">Ожидаю ссылку YouTube</option>';$('#audioTrack').disabled=true}});
-$('#start').onclick=()=>start();$('#startTop').onclick=()=>start();
-$('#url').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#start').click()}});
-$('#cancel').onclick=async()=>{const r=await fetch('/api/cancel',{method:'POST'});const j=await r.json();if(!r.ok)alert(j.error);refreshStatus()};
-function clipCards(rec){if(!rec.clips?.length)return '';return `<div class="cards">${rec.clips.map(n=>`<div class="clipcard"><video controls preload="metadata" playsinline src="${ENG.media(rec.id,n)}"></video><div class="clipcap"><span>${esc(n)}</span><a href="${ENG.media(rec.id,n)}" download="${n}">Скачать ↓</a></div></div>`).join('')}</div>`}
-function renderHistory(){const done=historyData.filter(x=>x.status==='done');$('#statHistory').textContent=historyData.length;$('#statClips').textContent=done.reduce((n,x)=>n+(x.clips?.length||0),0);$('#historyList').innerHTML=historyData.length?historyData.map(r=>`<div class="historyitem"><div><b>${esc(r.title)}</b><div class="muted">${esc(r.created)} · ${r.clips?.length||0} клипов · ${r.status==='done'?'Готово':r.status==='cancelled'?'Отменено':'Ошибка'}</div></div><div class="actions">${r.status==='done'?`<button class="btn secondary" data-preview="${r.id}">Предпросмотр</button>`:''}<button class="btn secondary" data-recut="${r.id}">Нарезать ещё</button></div><div class="historyclips" id="hist-${r.id}" hidden>${clipCards(r)}</div></div>`).join(''):'<div class="empty">История пока пуста.</div>';
-$$('[data-preview]').forEach(b=>b.onclick=()=>{const el=$('#hist-'+b.dataset.preview);el.hidden=!el.hidden;b.textContent=el.hidden?'Предпросмотр':'Скрыть клипы'});
-$$('[data-recut]').forEach(b=>b.onclick=()=>{const r=historyData.find(x=>x.id===b.dataset.recut);start(r.source,r.title,r.project)});$('#recentClips').innerHTML=done.length?clipCards(done[0]):'<div class="empty">Пока нет обработанных видео.</div>';
-$('#projectList').innerHTML=historyData.length?historyData.map(r=>`<div class="historyitem"><div><b>${esc(r.title)}</b><div class="muted">${esc(r.project)} · ${esc(r.created)}</div></div><button class="btn secondary" data-recut="${r.id}">Повторить нарезку</button></div>`).join(''):'<div class="empty">Проекты появятся после первой обработки.</div>';
-$$('[data-recut]').forEach(b=>b.onclick=()=>{const r=historyData.find(x=>x.id===b.dataset.recut);start(r.source,r.title,r.project)})}
-function renderQueue(){const cur=queueData.current,queued=queueData.queue||[];$('#statQueue').textContent=(cur?1:0)+queued.length;let html='';if(cur)html+=`<div class="queueitem"><div><b>${esc(cur.title)}</b><div class="muted">${esc(cur.status)} · ${esc(cur.detail)}</div><div class="progress"><i style="width:${cur.progress||0}%"></i></div></div><b>${cur.progress||0}%</b></div>`;queued.forEach((q,i)=>html+=`<div class="queueitem"><div><b>${esc(q.title)}</b><div class="muted">Ожидает запуска · позиция ${i+1}</div><div class="progress"><i style="width:0%"></i></div></div><span class="tag">В очереди</span></div>`);$('#queueList').innerHTML=html||'<div class="empty">Очередь пуста.</div>';$('#systemState').textContent=cur?'● ОБРАБОТКА':'● ГОТОВ К РАБОТЕ'}
-async function refreshStatus(){try{queueData=await(await fetch('/api/status')).json();historyData=queueData.history||[];renderQueue();renderHistory();}catch(e){}clearTimeout(pollTimer);pollTimer=setTimeout(refreshStatus,1200)}
-refreshPresets();refreshStatus();
-</script>
-<script>
-(function(){
-(()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML'),last=new WeakMap();Object.defineProperty(Element.prototype,'innerHTML',{get:d.get,configurable:true,set(v){if(typeof v==='string'&&v.length>80&&last.get(this)===v&&this.firstChild)return;last.set(this,v);d.set.call(this,v)}})})();
-const _cfg=cfg;cfg=()=>({..._cfg(),sub_pos:$('#subPos').value,sub_anim:$('#subAnim').value});
-$('#loadPreset').addEventListener('click',()=>{try{const p=JSON.parse(localStorage.getItem('clipperPresets')||'{}')[$('#presetSelect').value];if(p){$('#subPos').value=p.sub_pos||'bottom';$('#subAnim').value=p.sub_anim||'none'}}catch(e){}});
-clipCards=function(rec){if(!rec.clips?.length)return '';const rv=rec.rev?'?v='+rec.rev:'';return `<div class="ziprow"><a class="btn secondary" href="#" onclick="ENG.zip('${rec.id}');return false">⬇ Скачать всё (ZIP + заголовки)</a></div><div class="cards">${rec.clips.map(n=>{const k=(n.match(/\d+/)||[1])[0];return `<div class="clipcard"><video controls preload="metadata" playsinline src="${ENG.media(rec.id,n)}"></video><div class="clipinfo" data-info="${rec.id}:${k}"></div><div class="clipcap"><span>${esc(n)}</span><a href="${ENG.media(rec.id,n)}" download="${n}">Скачать ↓</a></div><button class="btn secondary editbtn" data-edit="${rec.id}:${k}">✎ Править клип</button></div>`}).join('')}</div>`};
-const cache={};
-async function getClip(id,k){const key=id+':'+k;if(cache[key])return cache[key];try{const r=await fetch(`/api/clip?id=${id}&n=${k}`);const j=await r.json();if(r.ok)return cache[key]=j}catch(e){}return null}
-async function hydrate(){for(const el of document.querySelectorAll('.clipinfo:not([data-done])')){el.dataset.done=1;const [id,k]=el.dataset.info.split(':');const d=await getClip(id,k);if(!d)continue;const t=d.score>=70?'hi':d.score>=45?'mid':'lo';const tags=(d.tags||[]).join(' ');el.innerHTML=`<span class="score ${t}">🔥 ${d.score}/100</span><b>${esc(d.title||'')}</b><div class="tagsline">${esc(tags)}</div><button class="btn secondary" data-copy="${id}:${k}">Копировать заголовок и хэштеги</button>`}}
-let ht;new MutationObserver(()=>{clearTimeout(ht);ht=setTimeout(hydrate,250)}).observe(document.body,{childList:true,subtree:true});hydrate();
-const m=document.createElement('div');m.className='modal hidden';m.id='edModal';m.innerHTML=`<div class="modalbox"><h2 class="section-title">Редактор клипа</h2><video id="edVid" controls></video><div class="edrow"><span>Начало, с</span><input id="edS" type="number" step="0.1" min="0"><button class="btn secondary" data-set="s" type="button">⟵ текущая позиция</button><span>Конец, с</span><input id="edE" type="number" step="0.1" min="0"><button class="btn secondary" data-set="e" type="button">текущая позиция ⟶</button><button class="btn secondary" id="edPlay" type="button">▶ Фрагмент</button></div><div class="muted">Если поменять время, субтитры пересоздадутся автоматически. Если править только текст — сохраняются ваши правки.</div><div id="edChunks"></div><div class="error" id="edErr"></div><div class="actions"><button class="btn primary" id="edSave" type="button">✦ Сохранить и пересобрать</button><button class="btn secondary" id="edClose" type="button">Закрыть</button></div></div>`;document.body.append(m);
-let cur=null,stopAt=null;const V=()=>$('#edVid');
-async function openEd(id,k){const d=await getClip(id,k);if(!d){alert('Для этого клипа нет данных редактора — он создан старой версией. Нарежьте заново.');return}cur={id,k,d};$('#edErr').textContent='';m.classList.remove('hidden');V().src=ENG.source(id);V().onloadedmetadata=()=>{V().currentTime=d.start};$('#edS').value=d.start.toFixed(1);$('#edE').value=d.end.toFixed(1);$('#edChunks').innerHTML=(d.chunks||[]).map((c,i)=>`<div class="edchunk"><span>${c[0].toFixed(1)}–${c[1].toFixed(1)}с</span><input data-ci="${i}" value="${esc(c[2])}"></div>`).join('')}
-V().addEventListener('timeupdate',()=>{if(stopAt!=null&&V().currentTime>=stopAt){V().pause();stopAt=null}});
-m.addEventListener('click',async e=>{const t=e.target;if(t===m||t.id==='edClose'){V().pause();m.classList.add('hidden')}
-if(t.dataset.set){$(t.dataset.set==='s'?'#edS':'#edE').value=V().currentTime.toFixed(1)}
-if(t.id==='edPlay'){V().currentTime=+$('#edS').value;stopAt=+$('#edE').value;V().play()}
-if(t.id==='edSave'){const s=+$('#edS').value,en=+$('#edE').value,same=Math.abs(s-cur.d.start)<.05&&Math.abs(en-cur.d.end)<.05;const body={id:cur.id,n:cur.k,start:s,end:en};if(same)body.chunks=[...document.querySelectorAll('#edChunks input')].map(i=>{const c=cur.d.chunks[+i.dataset.ci];return [c[0],c[1],i.value]});try{const r=await fetch('/api/rerender',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);delete cache[cur.id+':'+cur.k];V().pause();m.classList.add('hidden');page('queue');refreshStatus()}catch(x){$('#edErr').textContent=x.message}}});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-edit]');if(b){const[id,k]=b.dataset.edit.split(':');openEd(id,k)}const c=e.target.closest('[data-copy]');if(c){const[id,k]=c.dataset.copy.split(':');const d=await getClip(id,k);if(d){try{await navigator.clipboard.writeText(d.title+'\n'+(d.tags||[]).join(' '));c.textContent='✓ Скопировано'}catch(x){c.textContent='Не удалось скопировать'}}}});
-})();
-</script>
-<script>
-(()=>{const sel=$('#adChoice');const fill=()=>{sel.innerHTML='<option value="">Встроенная реклама</option>'+ENG.ads().map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')};
-$('#adAdd').onclick=()=>$('#adFile').click();
-$('#adFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const id=ENG.addAd(f);fill();sel.value=id;$('#adKey').checked=false;e.target.value=''};
-sel.onchange=()=>{$('#adKey').checked=!sel.value};
-const _c=cfg;cfg=()=>({..._c(),ad_src:sel.value,ad_key:$('#adKey').checked});fill()})();
-</script>
-<script>
-/* Подсветка за курсором + пилюля активного пункта меню */
-(()=>{
-  const nav=document.querySelector('.nav'),ind=document.createElement('i');
-  ind.className='ind';nav.prepend(ind);
-  document.addEventListener('pointermove',e=>{
-    const t=e.target.closest&&e.target.closest('.side,.stat,.panel,.card,.clipcard');
-    if(!t)return;
-    const r=t.getBoundingClientRect();
-    t.style.setProperty('--mx',e.clientX-r.left+'px');
-    t.style.setProperty('--my',e.clientY-r.top+'px');
-  },{passive:true});
-  const place=()=>{const a=nav.querySelector('button.active');if(a)ind.style.cssText=`width:${a.offsetWidth}px;height:${a.offsetHeight}px;transform:translate(${a.offsetLeft}px,${a.offsetTop}px)`};
-  new MutationObserver(place).observe(nav,{attributes:true,subtree:true,attributeFilter:['class']});
-  addEventListener('resize',place);addEventListener('load',place);place();
-})();
-</script>
-<script>
-/* ---------- Переключение темы ---------- */
-(()=>{
-  const KEY='clipperTheme';
-  const root=document.documentElement;
-  const mq=window.matchMedia('(prefers-color-scheme: dark)');
 
-  const apply=val=>{
-    const effective = val==='system' ? (mq.matches?'dark':'light') : val;
-    root.setAttribute('data-theme',effective);
-    document.querySelectorAll('.theme-btn').forEach(b=>{
-      b.classList.toggle('active',b.dataset.themeVal===val);
+<!-- ============================================================
+     СКРИПТ 1. БАЗОВАЯ ЛОГИКА ИНТЕРФЕЙСА
+     ------------------------------------------------------------
+     Навигация, загрузка файла, старт задачи, рендер статусов.
+     ============================================================ -->
+<script>
+/* ---------- Короткие алиасы ---------- */
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+/* ---------- Состояние интерфейса (сессия вкладки) ---------- */
+let uploaded = null;        // загруженный файл { source, name }
+let historyData = [];       // история обработок (из /api/status)
+let queueData = [];         // очередь (из /api/status)
+let pollTimer = null;       // таймер polling
+let customColor = false;    // выбран ли свой цвет субтитров
+let audioTracks = [];       // доступные аудиодорожки
+let audioTimer = null;      // таймер загрузки дорожек
+let previewSource = "";     // текущий источник предпросмотра
+
+/**
+ * Переключить активную страницу.
+ * @param {string} name — home / projects / queue / history / settings
+ */
+function page(name) {
+  $$('.page').forEach((x) => x.classList.toggle('active', x.id === 'page-' + name));
+  $$('.nav button').forEach((x) => x.classList.toggle('active', x.dataset.page === name));
+}
+
+/* Привязка кнопок навигации */
+$$('.nav button').forEach((b) => (b.onclick = () => page(b.dataset.page)));
+$$('[data-goto]').forEach((b) => (b.onclick = () => page(b.dataset.goto)));
+
+/* Синхронизация ползунков с их output */
+for (const [id, out, suffix] of [
+  ['clips', 'clipsV', ''],
+  ['length', 'lengthV', ' сек.'],
+  ['fontSize', 'fontV', ''],
+]) {
+  $('#' + id).oninput = () => ($('#' + out).textContent = $('#' + id).value + suffix);
+}
+
+/* ---------- Загрузка файла ---------- */
+$('#choose').onclick = () => $('#file').click();
+$('#file').onchange = () => uploadFile($('#file').files[0]);
+
+/**
+ * Загрузить файл на «сервер» (на самом деле — в engine.js).
+ * @param {File} file
+ */
+async function uploadFile(file) {
+  if (!file) return;
+  $('#fileName').textContent = 'Загружаю ' + file.name + '…';
+
+  try {
+    const r = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    });
+    const j = await r.json();
+    if (!r.ok) throw Error(j.error);
+
+    uploaded = j;
+    $('#fileName').textContent = '✓ ' + file.name + ' готов к обработке';
+    $('#url').value = '';
+    $('#hint').textContent = 'Выбран локальный файл.';
+
+    showSourcePreview('/upload-preview/' + encodeURIComponent(j.source.split(/[\\\\/]/).pop()));
+    loadAudioTracks(j.source);
+  } catch (e) {
+    $('#fileName').textContent = 'Ошибка загрузки: ' + e.message;
+  }
+}
+
+/* ---------- Drag-and-drop ---------- */
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((ev) =>
+  drop.addEventListener(ev, (e) => {
+    e.preventDefault();
+    drop.classList.add('drag');
+  })
+);
+['dragleave', 'drop'].forEach((ev) =>
+  drop.addEventListener(ev, (e) => {
+    e.preventDefault();
+    drop.classList.remove('drag');
+  })
+);
+drop.addEventListener('drop', (e) => uploadFile(e.dataTransfer.files[0]));
+
+/**
+ * Собрать настройки из формы.
+ * @returns {object} конфиг для /api/start
+ */
+function cfg() {
+  return {
+    clips: +$('#clips').value,
+    length: +$('#length').value,
+    font_size: +$('#fontSize').value,
+    model: $('#model').value,
+    style: customColor
+      ? $('#customColor').value
+      : $('[name=style]:checked')?.value || 'white',
+    subs: 'ru',
+    insert_ad: $('#insertAd').checked,
+    audio: $('#audioTrack').value,
+  };
+}
+
+/* ---------- Пресеты ---------- */
+
+/** Прочитать все пресеты из localStorage. */
+function getPresets() {
+  try {
+    return JSON.parse(localStorage.getItem('clipperPresets') || '{}');
+  } catch {
+    return {};
+  }
+}
+
+/** Обновить список пресетов в UI. */
+function refreshPresets() {
+  const p = getPresets();
+  const sel = $('#presetSelect');
+
+  sel.innerHTML =
+    '<option value="">Выбрать пресет…</option>' +
+    Object.keys(p).map((n) => `<option>${esc(n)}</option>`).join('');
+
+  $('#presetList').innerHTML = Object.keys(p).length
+    ? Object.keys(p)
+        .map(
+          (n) =>
+            `<div class="historyitem"><b>${esc(n)}</b>` +
+            `<button class="btn danger" data-delpreset="${esc(n)}">Удалить</button></div>`
+        )
+        .join('')
+    : '<div class="empty">Сохранённых пресетов пока нет.</div>';
+
+  $$('[data-delpreset]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const p = getPresets();
+        delete p[b.dataset.delpreset];
+        localStorage.setItem('clipperPresets', JSON.stringify(p));
+        refreshPresets();
+      })
+  );
+}
+
+/* Сохранить текущие настройки как пресет */
+$('#savePreset').onclick = () => {
+  const name = prompt('Название пресета, например AUTO.MOOD:');
+  if (!name) return;
+  const p = getPresets();
+  p[name] = cfg();
+  localStorage.setItem('clipperPresets', JSON.stringify(p));
+  refreshPresets();
+  $('#presetSelect').value = name;
+};
+
+/* Применить выбранный пресет */
+$('#loadPreset').onclick = () => {
+  const p = getPresets()[$('#presetSelect').value];
+  if (!p) return;
+
+  $('#clips').value = p.clips;
+  $('#length').value = p.length;
+  $('#fontSize').value = p.font_size;
+  $('#model').value = p.model;
+  $('#insertAd').checked = p.insert_ad;
+
+  // Обновить подписи ползунков
+  $('#clips').dispatchEvent(new Event('input'));
+  $('#length').dispatchEvent(new Event('input'));
+  $('#fontSize').dispatchEvent(new Event('input'));
+
+  // Восстановить цвет
+  if (p.style.startsWith('#')) {
+    $('#customColor').value = p.style;
+    customColor = true;
+  } else {
+    $(`[name=style][value="${p.style}"]`).checked = true;
+    customColor = false;
+  }
+};
+
+/* Свой цвет → отключаем радио */
+$('#customColor').oninput = () => (customColor = true);
+$$('[name=style]').forEach((r) => (r.onchange = () => (customColor = false)));
+
+/**
+ * Экранировать HTML-спецсимволы.
+ * @param {*} s
+ * @returns {string}
+ */
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c]));
+}
+
+/**
+ * Очистить строку от кавычек по краям.
+ * @param {string} value
+ * @returns {string}
+ */
+function cleanSource(value) {
+  let s = String(value || '').trim();
+  s = s.replace(/^['"“”]+|['"“”]+$/g, '').trim();
+  return s;
+}
+
+/**
+ * Запустить нарезку.
+ * @param {string|null} sourceOverride — источник (для «Нарезать ещё»)
+ * @param {string|null} titleOverride
+ * @param {string|null} project
+ */
+async function start(sourceOverride = null, titleOverride = null, project = null) {
+  const source = cleanSource(
+    sourceOverride || uploaded?.source || $('#url').value
+  );
+  if (!source) {
+    $('#err').textContent = 'Вставь ссылку или загрузи видеофайл.';
+    return;
+  }
+
+  const body = {
+    ...cfg(),
+    source,
+    title: titleOverride || uploaded?.name || source,
+    project,
+  };
+  $('#err').textContent = '';
+
+  try {
+    const r = await fetch('/api/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!r.ok) throw Error(j.error);
+
+    $('#err').textContent = 'Добавлено в очередь.';
+    page('queue');
+    refreshStatus();
+  } catch (e) {
+    $('#err').textContent = e.message;
+  }
+}
+
+/**
+ * Извлечь ID из ссылки YouTube.
+ * @param {string} value
+ * @returns {string|null}
+ */
+function youtubeId(value) {
+  try {
+    const x = new URL(value);
+    if (x.hostname.includes('youtu.be')) return x.pathname.slice(1);
+    if (x.hostname.includes('youtube.com')) {
+      return x.searchParams.get('v') || x.pathname.split('/').filter(Boolean).pop();
+    }
+  } catch {}
+  return null;
+}
+
+/**
+ * Показать предпросмотр источника.
+ * @param {string} src — /upload-preview/... или youtube-nocookie embed
+ */
+function showSourcePreview(src) {
+  previewSource = src;
+  const box = $('#sourcePreview');
+
+  if (src.startsWith('/upload-preview/')) {
+    box.innerHTML = `<video controls preload="metadata" src="${ENG.url(src)}"></video>`;
+  } else if (src.startsWith('https://www.youtube-nocookie.com/embed/')) {
+    const id = src.split('/embed/')[1];
+    box.innerHTML =
+      `<a class="ytthumb" href="https://www.youtube.com/watch?v=${id}" ` +
+      `target="_blank" rel="noopener">` +
+      `<img alt="" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" onerror="this.remove()">` +
+      `<span class="ytplay">▶</span><small>Открыть на YouTube</small></a>`;
+  } else {
+    box.innerHTML =
+      '<div class="preview-placeholder">Здесь появится видео после загрузки файла<br>или вставки ссылки.</div>';
+  }
+}
+
+/**
+ * Загрузить список аудиодорожек (заглушка в engine.js).
+ * @param {string} source
+ */
+async function loadAudioTracks(source) {
+  if (!source) return;
+  $('#audioStatus').textContent = 'Ищу доступные аудиодорожки…';
+  $('#audioTrack').disabled = true;
+
+  try {
+    const r = await fetch('/api/audio?url=' + encodeURIComponent(source));
+    const j = await r.json();
+    if (!r.ok || j.error) throw Error(j.error || 'Не удалось прочитать аудио');
+
+    audioTracks = j.langs || [];
+    const sel = $('#audioTrack');
+    sel.innerHTML = '';
+
+    if (!audioTracks.length) {
+      sel.innerHTML = '<option value="">Оригинальная дорожка (автоматически)</option>';
+      sel.disabled = true;
+      $('#audioStatus').textContent = 'У ролика одна озвучка — будет использована она.';
+      return;
+    }
+
+    audioTracks.forEach((t, i) => {
+      const opt = document.createElement('option');
+      opt.value = t[0];
+      opt.textContent = (t[1] || t[0] || 'Оригинал') + (t[2] ? ' · оригинал' : '');
+      sel.append(opt);
+    });
+
+    const ru = audioTracks.find((t) => t[0] === 'ru' || t[0].startsWith('ru-'));
+    if (ru) sel.value = ru[0];
+
+    $('#audioTrack').disabled = false;
+    $('#audioStatus').textContent =
+      `Найдено дорожек: ${audioTracks.length}. По умолчанию выбрана русская, если она доступна.`;
+  } catch (e) {
+    audioTracks = [];
+    $('#audioTrack').innerHTML = '<option value="">Оригинальная дорожка (автоматически)</option>';
+    $('#audioTrack').disabled = true;
+    $('#audioStatus').textContent =
+      'Список озвучек получить не удалось — будет взята оригинальная дорожка. Можно запускать нарезку.';
+  }
+}
+
+/* Ввод ссылки YouTube: предпросмотр + загрузка дорожек с задержкой */
+$('#url').addEventListener('input', () => {
+  clearTimeout(audioTimer);
+  uploaded = null;
+
+  const raw = $('#url').value;
+  const value = cleanSource(raw);
+  if (value !== raw.trim()) $('#url').value = value;
+
+  const id = youtubeId(value);
+  if (id) {
+    $('#hint').textContent =
+      'Ссылка распознана. Нажми кнопку «Добавить в очередь и нарезать» выше, чтобы начать обработку.';
+    showSourcePreview('https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id));
+    $('#audioTrack').innerHTML = '<option value="">Оригинальная дорожка (автоматически)</option>';
+    $('#audioTrack').disabled = true;
+    $('#audioStatus').textContent =
+      'Ищу доступные озвучки… Можно сразу запускать нарезку — будет оригинал.';
+    audioTimer = setTimeout(() => loadAudioTracks(value), 700);
+  } else if (!value) {
+    $('#hint').textContent = 'Или загрузи локальный видеофайл ниже.';
+    showSourcePreview('');
+    $('#audioTrack').innerHTML = '<option value="">Сначала добавь видео</option>';
+    $('#audioTrack').disabled = true;
+  } else {
+    $('#hint').textContent =
+      'Проверь ссылку YouTube. После распознавания появится предпросмотр.';
+    showSourcePreview('');
+    $('#audioTrack').innerHTML = '<option value="">Ожидаю ссылку YouTube</option>';
+    $('#audioTrack').disabled = true;
+  }
+});
+
+/* Кнопки запуска */
+$('#start').onclick = () => start();
+$('#startTop').onclick = () => start();
+
+/* Enter в поле URL = запуск */
+$('#url').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('#start').click();
+  }
+});
+
+/* Отмена текущей задачи */
+$('#cancel').onclick = async () => {
+  const r = await fetch('/api/cancel', { method: 'POST' });
+  const j = await r.json();
+  if (!r.ok) alert(j.error);
+  refreshStatus();
+};
+
+/**
+ * Отрисовать карточки клипов.
+ * @param {object} rec — запись истории
+ * @returns {string} HTML
+ */
+function clipCards(rec) {
+  if (!rec.clips?.length) return '';
+  return `<div class="cards">${rec.clips
+    .map(
+      (n) =>
+        `<div class="clipcard">` +
+        `<video controls preload="metadata" playsinline src="${ENG.media(rec.id, n)}"></video>` +
+        `<div class="clipcap"><span>${esc(n)}</span>` +
+        `<a href="${ENG.media(rec.id, n)}" download="${n}">Скачать ↓</a></div></div>`
+    )
+    .join('')}</div>`;
+}
+
+/**
+ * Отрисовать историю, статистику, проекты.
+ */
+function renderHistory() {
+  const done = historyData.filter((x) => x.status === 'done');
+
+  $('#statHistory').textContent = historyData.length;
+  $('#statClips').textContent = done.reduce((n, x) => n + (x.clips?.length || 0), 0);
+
+  $('#historyList').innerHTML = historyData.length
+    ? historyData
+        .map(
+          (r) =>
+            `<div class="historyitem"><div><b>${esc(r.title)}</b>` +
+            `<div class="muted">${esc(r.created)} · ${r.clips?.length || 0} клипов · ` +
+            `${r.status === 'done' ? 'Готово' : r.status === 'cancelled' ? 'Отменено' : 'Ошибка'}</div></div>` +
+            `<div class="actions">` +
+            (r.status === 'done'
+              ? `<button class="btn secondary" data-preview="${r.id}">Предпросмотр</button>`
+              : '') +
+            `<button class="btn secondary" data-recut="${r.id}">Нарезать ещё</button></div>` +
+            `<div class="historyclips" id="hist-${r.id}" hidden>${clipCards(r)}</div></div>`
+        )
+        .join('')
+    : '<div class="empty">История пока пуста.</div>';
+
+  /* Кнопки «Предпросмотр» */
+  $$('[data-preview]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const el = $('#hist-' + b.dataset.preview);
+        el.hidden = !el.hidden;
+        b.textContent = el.hidden ? 'Предпросмотр' : 'Скрыть клипы';
+      })
+  );
+
+  /* Кнопки «Нарезать ещё» */
+  $$('[data-recut]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const r = historyData.find((x) => x.id === b.dataset.recut);
+        start(r.source, r.title, r.project);
+      })
+  );
+
+  /* Последние клипы */
+  $('#recentClips').innerHTML = done.length
+    ? clipCards(done[0])
+    : '<div class="empty">Пока нет обработанных видео.</div>';
+
+  /* Проекты */
+  $('#projectList').innerHTML = historyData.length
+    ? historyData
+        .map(
+          (r) =>
+            `<div class="historyitem"><div><b>${esc(r.title)}</b>` +
+            `<div class="muted">${esc(r.project)} · ${esc(r.created)}</div></div>` +
+            `<button class="btn secondary" data-recut="${r.id}">Повторить нарезку</button></div>`
+        )
+        .join('')
+    : '<div class="empty">Проекты появятся после первой обработки.</div>';
+
+  $$('[data-recut]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const r = historyData.find((x) => x.id === b.dataset.recut);
+        start(r.source, r.title, r.project);
+      })
+  );
+}
+
+/**
+ * Отрисовать очередь и текущий статус.
+ */
+function renderQueue() {
+  const cur = queueData.current;
+  const queued = queueData.queue || [];
+
+  $('#statQueue').textContent = (cur ? 1 : 0) + queued.length;
+
+  let html = '';
+  if (cur) {
+    html +=
+      `<div class="queueitem"><div><b>${esc(cur.title)}</b>` +
+      `<div class="muted">${esc(cur.status)} · ${esc(cur.detail)}</div>` +
+      `<div class="progress"><i style="width:${cur.progress || 0}%"></i></div></div>` +
+      `<b>${cur.progress || 0}%</b></div>`;
+  }
+  queued.forEach(
+    (q, i) =>
+      (html +=
+        `<div class="queueitem"><div><b>${esc(q.title)}</b>` +
+        `<div class="muted">Ожидает запуска · позиция ${i + 1}</div>` +
+        `<div class="progress"><i style="width:0%"></i></div></div>` +
+        `<span class="tag">В очереди</span></div>`)
+  );
+
+  $('#queueList').innerHTML = html || '<div class="empty">Очередь пуста.</div>';
+  $('#systemState').textContent = cur ? '● ОБРАБОТКА' : '● ГОТОВ К РАБОТЕ';
+}
+
+/**
+ * Опрашивать /api/status каждые 1.2 секунды.
+ */
+async function refreshStatus() {
+  try {
+    queueData = await (await fetch('/api/status')).json();
+    historyData = queueData.history || [];
+    renderQueue();
+    renderHistory();
+  } catch (e) {}
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(refreshStatus, 1200);
+}
+
+/* Стартовая инициализация */
+refreshPresets();
+refreshStatus();
+</script>
+
+<!-- ============================================================
+     СКРИПТ 2. РЕДАКТОР КЛИПОВ, ПРЕСЕТЫ, ГИДРАТАЦИЯ
+     ============================================================ -->
+<script>
+(function () {
+  /* Защита от перерисовки, если HTML не изменился:
+     иначе каждые 1.2 с сбрасываются плееры и подписи. */
+  (() => {
+    const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    const last = new WeakMap();
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      get: d.get,
+      configurable: true,
+      set(v) {
+        if (typeof v === 'string' && v.length > 80 && last.get(this) === v && this.firstChild) return;
+        last.set(this, v);
+        d.set.call(this, v);
+      },
+    });
+  })();
+
+  /* Дополняем cfg() положением и анимацией субтитров */
+  const _cfg = cfg;
+  cfg = () => ({ ..._cfg(), sub_pos: $('#subPos').value, sub_anim: $('#subAnim').value });
+
+  /* При загрузке пресета подтянуть subPos/subAnim */
+  $('#loadPreset').addEventListener('click', () => {
+    try {
+      const p = JSON.parse(localStorage.getItem('clipperPresets') || '{}')[
+        $('#presetSelect').value
+      ];
+      if (p) {
+        $('#subPos').value = p.sub_pos || 'bottom';
+        $('#subAnim').value = p.sub_anim || 'none';
+      }
+    } catch (e) {}
+  });
+
+  /* Переопределяем clipCards — с ZIP-кнопкой, рейтингом, редактором */
+  clipCards = function (rec) {
+    if (!rec.clips?.length) return '';
+    return (
+      `<div class="ziprow"><a class="btn secondary" href="#" ` +
+      `onclick="ENG.zip('${rec.id}');return false">⬇ Скачать всё (ZIP + заголовки)</a></div>` +
+      `<div class="cards">${rec.clips
+        .map((n) => {
+          const k = (n.match(/\d+/) || [1])[0];
+          return (
+            `<div class="clipcard">` +
+            `<video controls preload="metadata" playsinline src="${ENG.media(rec.id, n)}"></video>` +
+            `<div class="clipinfo" data-info="${rec.id}:${k}"></div>` +
+            `<div class="clipcap"><span>${esc(n)}</span>` +
+            `<a href="${ENG.media(rec.id, n)}" download="${n}">Скачать ↓</a></div>` +
+            `<button class="btn secondary editbtn" data-edit="${rec.id}:${k}">✎ Править клип</button>` +
+            `</div>`
+          );
+        })
+        .join('')}</div>`
+    );
+  };
+
+  const cache = {};
+
+  /**
+   * Получить метаданные клипа (с кэшем).
+   * @param {string} id
+   * @param {number} k
+   */
+  async function getClip(id, k) {
+    const key = id + ':' + k;
+    if (cache[key]) return cache[key];
+    try {
+      const r = await fetch(`/api/clip?id=${id}&n=${k}`);
+      const j = await r.json();
+      if (r.ok) return (cache[key] = j);
+    } catch (e) {}
+    return null;
+  }
+
+  /**
+   * Подгрузить заголовки, хэштеги, рейтинг в карточки клипов.
+   */
+  async function hydrate() {
+    for (const el of document.querySelectorAll('.clipinfo:not([data-done])')) {
+      el.dataset.done = 1;
+      const [id, k] = el.dataset.info.split(':');
+      const d = await getClip(id, k);
+      if (!d) continue;
+
+      const t = d.score >= 70 ? 'hi' : d.score >= 45 ? 'mid' : 'lo';
+      const tags = (d.tags || []).join(' ');
+      el.innerHTML =
+        `<span class="score ${t}">🔥 ${d.score}/100</span>` +
+        `<b>${esc(d.title || '')}</b>` +
+        `<div class="tagsline">${esc(tags)}</div>` +
+        `<button class="btn secondary" data-copy="${id}:${k}">Копировать заголовок и хэштеги</button>`;
+    }
+  }
+
+  /* Наблюдаем за DOM: при появлении новых карточек — гидрируем */
+  let ht;
+  new MutationObserver(() => {
+    clearTimeout(ht);
+    ht = setTimeout(hydrate, 250);
+  }).observe(document.body, { childList: true, subtree: true });
+  hydrate();
+
+  /* ---------- Модальное окно редактора ---------- */
+  const m = document.createElement('div');
+  m.className = 'modal hidden';
+  m.id = 'edModal';
+  m.innerHTML = `
+    <div class="modalbox">
+      <h2 class="section-title">Редактор клипа</h2>
+      <video id="edVid" controls></video>
+      <div class="edrow">
+        <span>Начало, с</span><input id="edS" type="number" step="0.1" min="0">
+        <button class="btn secondary" data-set="s" type="button">⟵ текущая позиция</button>
+        <span>Конец, с</span><input id="edE" type="number" step="0.1" min="0">
+        <button class="btn secondary" data-set="e" type="button">текущая позиция ⟶</button>
+        <button class="btn secondary" id="edPlay" type="button">▶ Фрагмент</button>
+      </div>
+      <div class="muted">Если поменять время, субтитры пересоздадутся автоматически.
+        Если править только текст — сохраняются ваши правки.</div>
+      <div id="edChunks"></div>
+      <div class="error" id="edErr"></div>
+      <div class="actions">
+        <button class="btn primary" id="edSave" type="button">✦ Сохранить и пересобрать</button>
+        <button class="btn secondary" id="edClose" type="button">Закрыть</button>
+      </div>
+    </div>`;
+  document.body.append(m);
+
+  let cur = null, stopAt = null;
+  const V = () => $('#edVid');
+
+  /**
+   * Открыть редактор для клипа.
+   * @param {string} id
+   * @param {number} k
+   */
+  async function openEd(id, k) {
+    const d = await getClip(id, k);
+    if (!d) {
+      alert('Для этого клипа нет данных редактора — он создан старой версией. Нарежьте заново.');
+      return;
+    }
+    cur = { id, k, d };
+    $('#edErr').textContent = '';
+    m.classList.remove('hidden');
+
+    V().src = ENG.source(id);
+    V().onloadedmetadata = () => {
+      V().currentTime = d.start;
+    };
+    $('#edS').value = d.start.toFixed(1);
+    $('#edE').value = d.end.toFixed(1);
+    $('#edChunks').innerHTML = (d.chunks || [])
+      .map(
+        (c, i) =>
+          `<div class="edchunk"><span>${c[0].toFixed(1)}–${c[1].toFixed(1)}с</span>` +
+          `<input data-ci="${i}" value="${esc(c[2])}"></div>`
+      )
+      .join('');
+  }
+
+  /* Остановить воспроизведение на конце фрагмента */
+  V().addEventListener('timeupdate', () => {
+    if (stopAt != null && V().currentTime >= stopAt) {
+      V().pause();
+      stopAt = null;
+    }
+  });
+
+  /* Обработка кликов в модалке */
+  m.addEventListener('click', async (e) => {
+    const t = e.target;
+
+    if (t === m || t.id === 'edClose') {
+      V().pause();
+      m.classList.add('hidden');
+    }
+
+    if (t.dataset.set) {
+      $(t.dataset.set === 's' ? '#edS' : '#edE').value = V().currentTime.toFixed(1);
+    }
+
+    if (t.id === 'edPlay') {
+      V().currentTime = +$('#edS').value;
+      stopAt = +$('#edE').value;
+      V().play();
+    }
+
+    if (t.id === 'edSave') {
+      const s = +$('#edS').value;
+      const en = +$('#edE').value;
+      const same =
+        Math.abs(s - cur.d.start) < 0.05 && Math.abs(en - cur.d.end) < 0.05;
+
+      const body = { id: cur.id, n: cur.k, start: s, end: en };
+
+      // Если время не менялось — отправляем только правки текста
+      if (same) {
+        body.chunks = [...document.querySelectorAll('#edChunks input')].map((i) => {
+          const c = cur.d.chunks[+i.dataset.ci];
+          return [c[0], c[1], i.value];
+        });
+      }
+
+      try {
+        const r = await fetch('/api/rerender', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json();
+        if (!r.ok) throw Error(j.error);
+
+        delete cache[cur.id + ':' + cur.k];
+        V().pause();
+        m.classList.add('hidden');
+        page('queue');
+        refreshStatus();
+      } catch (x) {
+        $('#edErr').textContent = x.message;
+      }
+    }
+  });
+
+  /* Кнопки «Править» и «Копировать» в карточках */
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-edit]');
+    if (b) {
+      const [id, k] = b.dataset.edit.split(':');
+      openEd(id, k);
+    }
+
+    const c = e.target.closest('[data-copy]');
+    if (c) {
+      const [id, k] = c.dataset.copy.split(':');
+      const d = await getClip(id, k);
+      if (d) {
+        try {
+          await navigator.clipboard.writeText(d.title + '\n' + (d.tags || []).join(' '));
+          c.textContent = '✓ Скопировано';
+        } catch (x) {
+          c.textContent = 'Не удалось скопировать';
+        }
+      }
+    }
+  });
+})();
+</script>
+
+<!-- ============================================================
+     СКРИПТ 3. СВОЯ РЕКЛАМА
+     ============================================================ -->
+<script>
+(() => {
+  const sel = $('#adChoice');
+
+  /** Заполнить список доступной рекламы. */
+  const fill = () => {
+    sel.innerHTML =
+      '<option value="">Встроенная реклама</option>' +
+      ENG.ads().map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  };
+
+  $('#adAdd').onclick = () => $('#adFile').click();
+
+  $('#adFile').onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const id = ENG.addAd(f);
+    fill();
+    sel.value = id;
+    $('#adKey').checked = false; // своя реклама — без хромакея
+    e.target.value = '';
+  };
+
+  /* Встроенная реклама — хромакей включён, своя — выключен */
+  sel.onchange = () => {
+    $('#adKey').checked = !sel.value;
+  };
+
+  /* Дополняем cfg() полями рекламы */
+  const _c = cfg;
+  cfg = () => ({ ..._c(), ad_src: sel.value, ad_key: $('#adKey').checked });
+
+  fill();
+})();
+</script>
+
+<!-- ============================================================
+     СКРИПТ 4. ПОДСВЕТКА ЗА КУРСОРОМ И ПИЛЮЛЯ МЕНЮ
+     ============================================================ -->
+<script>
+(() => {
+  const nav = document.querySelector('.nav');
+  const ind = document.createElement('i');
+  ind.className = 'ind';
+  nav.prepend(ind);
+
+  /* Обновляем CSS-переменные --mx/--my для радиального свечения */
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      const t = e.target.closest && e.target.closest('.side,.stat,.panel,.card,.clipcard');
+      if (!t) return;
+      const r = t.getBoundingClientRect();
+      t.style.setProperty('--mx', e.clientX - r.left + 'px');
+      t.style.setProperty('--my', e.clientY - r.top + 'px');
+    },
+    { passive: true }
+  );
+
+  /* Ставим пилюлю под активный пункт */
+  const place = () => {
+    const a = nav.querySelector('button.active');
+    if (a) {
+      ind.style.cssText =
+        `width:${a.offsetWidth}px;height:${a.offsetHeight}px;` +
+        `transform:translate(${a.offsetLeft}px,${a.offsetTop}px)`;
+    }
+  };
+
+  new MutationObserver(place).observe(nav, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ['class'],
+  });
+  addEventListener('resize', place);
+  addEventListener('load', place);
+  place();
+})();
+</script>
+
+<!-- ============================================================
+     СКРИПТ 5. ПЕРЕКЛЮЧЕНИЕ ТЕМЫ
+     ============================================================ -->
+<script>
+(() => {
+  const KEY = 'clipperTheme';
+  const root = document.documentElement;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  /**
+   * Применить тему.
+   * @param {string} val — light / dark / system
+   */
+  const apply = (val) => {
+    const effective = val === 'system' ? (mq.matches ? 'dark' : 'light') : val;
+    root.setAttribute('data-theme', effective);
+
+    document.querySelectorAll('.theme-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.themeVal === val);
     });
   };
 
-  const saved=localStorage.getItem(KEY)||'system';
-  apply(saved);
+  /* Применить сохранённую тему */
+  apply(localStorage.getItem(KEY) || 'system');
 
-  document.querySelectorAll('.theme-btn').forEach(b=>{
-    b.onclick=()=>{
-      const val=b.dataset.themeVal;
-      localStorage.setItem(KEY,val);
+  /* Обработка кликов по кнопкам темы */
+  document.querySelectorAll('.theme-btn').forEach((b) => {
+    b.onclick = () => {
+      const val = b.dataset.themeVal;
+      localStorage.setItem(KEY, val);
       apply(val);
     };
   });
 
-  mq.addEventListener('change',()=>{
-    if((localStorage.getItem(KEY)||'system')==='system')apply('system');
+  /* «Системная» реагирует на смену темы ОС */
+  mq.addEventListener('change', () => {
+    if ((localStorage.getItem(KEY) || 'system') === 'system') apply('system');
   });
 })();
 </script>
