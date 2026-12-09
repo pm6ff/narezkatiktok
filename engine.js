@@ -1541,4 +1541,4 @@
     link.download = 'clips.zip';
     link.click();
   };
-})();ъ
+})();
